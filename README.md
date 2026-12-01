@@ -10,7 +10,7 @@ The project has two parts:
 
 | Part | Status | What it does |
 |---|---|---|
-| `collector/Export-VCFALedgerPackage.ps1` | 2026.4.0 | PowerShell 5.1 script. Logs into one VM Apps org and writes a `.vcfapkg` package (read-only, GET calls only). |
+| `collector/Export-VCFALedgerPackage.ps1` | 2026.4.1 | PowerShell 5.1 script. Logs into one VM Apps org and writes a `.vcfapkg` package (read-only, GET calls only). |
 | `viewer/` | 2026.11.1 | Web app that opens a `.vcfapkg` in the browser, laid out like the VCF Automation UI (tabs, left nav, list pages, catalog, request forms, policy pages), read-only. |
 
 ## Collector
@@ -35,7 +35,7 @@ It asks for the FQDN, organization, TLS check and credentials. Useful switches:
 | `-Fqdn`, `-Organization`, `-Credential` | Skip the prompts |
 | `-UseApiToken` | Log in with an org API token (`/oauth/tenant/<org>/token`) instead of username/password |
 | `-SkipCertificateCheck` | Lab / self-signed certificates |
-| `-Select` | Pick what to export (grid window on Windows, numbered menu elsewhere). Related objects are added automatically. |
+| `-Select` | Pick what to export (checkbox list on Windows, numbered menu elsewhere). Related objects are added automatically. |
 | `-SkipTemplateVersions` | Only the current content of each template, not every version |
 | `-IncludeSystemSubscriptions` | Keep built-in / system subscriptions (left out by default) |
 | `-NoArchive` | Write the folder only, no `.vcfapkg` zip |

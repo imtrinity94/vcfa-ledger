@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.4.1 - 2026-12-01
+
+- `-Select` on Windows now opens a checkbox list instead of the Out-GridView grid: tick what you want (a click anywhere on a row ticks it), no Ctrl/Shift multi-select needed. Objects are grouped by type, with a filter box, Tick all / Untick all for the shown rows and a running count. If the window can't be opened, the console menu is used
+
 ## 2026.4.0 - 2026-10-30
 
 - vRO workflows the package runs (subscriptions, recover workflows, resource actions, custom resources) are now looked up in the built-in Orchestrator (`/vco/api/workflows/{id}`), so they show by name instead of id
