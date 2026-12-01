@@ -51,7 +51,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ToolName    = 'VCFA Ledger Collector'
-$ToolVersion = '2026.4.1'
+$ToolVersion = '2026.4.2'
 $FormatVersion = '1.0'
 
 # =====================================================================================
@@ -382,48 +382,90 @@ function Show-CheckboxPicker($Inventory) {
     foreach ($i in $Inventory) { $state[$i.Key] = $false }
     $script:pickerBusy = $false
 
+    # buttons size themselves to their text (no clipping at any display scaling)
+    $newButton = {
+        param([string]$Text)
+        $b = New-Object System.Windows.Forms.Button
+        $b.Text = $Text
+        $b.AutoSize = $true
+        $b.AutoSizeMode = 'GrowAndShrink'
+        $b.Padding = New-Object System.Windows.Forms.Padding(10, 4, 10, 4)
+        $b.Margin = New-Object System.Windows.Forms.Padding(4, 2, 4, 2)
+        $b.MinimumSize = New-Object System.Drawing.Size(96, 32)
+        return $b
+    }
+
     $form = New-Object System.Windows.Forms.Form
     $form.Text = 'VCFA Ledger - select objects to export'
-    $form.Size = New-Object System.Drawing.Size(980, 640)
-    $form.MinimumSize = New-Object System.Drawing.Size(720, 420)
-    $form.StartPosition = 'CenterScreen'
+    $form.AutoScaleMode = 'Dpi'
     $form.Font = New-Object System.Drawing.Font('Segoe UI', 9)
+    $form.Size = New-Object System.Drawing.Size(1080, 680)
+    $form.MinimumSize = New-Object System.Drawing.Size(760, 440)
+    $form.StartPosition = 'CenterScreen'
 
+    # top: hint, then filter + tick buttons
     $hint = New-Object System.Windows.Forms.Label
-    $hint.Text = 'Tick the objects to export. Click a row to tick or untick it. Related objects (templates, property groups, ABX actions, mappings...) are added automatically.'
-    $hint.Dock = 'Top'; $hint.Height = 36; $hint.Padding = New-Object System.Windows.Forms.Padding(8, 8, 8, 0)
+    $hint.Text = 'Tick what to export (click a row to tick it). Related objects are added automatically.'
+    $hint.AutoSize = $true
+    $hint.Margin = New-Object System.Windows.Forms.Padding(4, 6, 4, 6)
 
-    $top = New-Object System.Windows.Forms.Panel
-    $top.Dock = 'Top'; $top.Height = 36; $top.Padding = New-Object System.Windows.Forms.Padding(8, 4, 8, 4)
     $filterLabel = New-Object System.Windows.Forms.Label
-    $filterLabel.Text = 'Filter:'; $filterLabel.AutoSize = $true; $filterLabel.Location = New-Object System.Drawing.Point(8, 10)
+    $filterLabel.Text = 'Filter:'
+    $filterLabel.AutoSize = $true
+    $filterLabel.Margin = New-Object System.Windows.Forms.Padding(4, 10, 2, 4)
     $filter = New-Object System.Windows.Forms.TextBox
-    $filter.Location = New-Object System.Drawing.Point(52, 6); $filter.Width = 320
-    $btnAll = New-Object System.Windows.Forms.Button
-    $btnAll.Text = 'Tick all shown'; $btnAll.Location = New-Object System.Drawing.Point(384, 5); $btnAll.Width = 110
-    $btnNone = New-Object System.Windows.Forms.Button
-    $btnNone.Text = 'Untick all shown'; $btnNone.Location = New-Object System.Drawing.Point(500, 5); $btnNone.Width = 120
+    $filter.Width = 320
+    $filter.Margin = New-Object System.Windows.Forms.Padding(4, 6, 8, 4)
+    $btnAll = & $newButton 'Tick all shown'
+    $btnNone = & $newButton 'Untick all shown'
+
+    $top = New-Object System.Windows.Forms.FlowLayoutPanel
+    $top.Dock = 'Top'
+    $top.AutoSize = $true
+    $top.AutoSizeMode = 'GrowAndShrink'
+    $top.WrapContents = $true
+    $top.Padding = New-Object System.Windows.Forms.Padding(6, 4, 6, 4)
+    $top.Controls.Add($hint)
+    $top.SetFlowBreak($hint, $true)
     $top.Controls.AddRange(@($filterLabel, $filter, $btnAll, $btnNone))
 
+    # list: one row per object, with its type on the row
     $list = New-Object System.Windows.Forms.ListView
-    $list.Dock = 'Fill'; $list.View = 'Details'; $list.CheckBoxes = $true
-    $list.FullRowSelect = $true; $list.MultiSelect = $false; $list.HideSelection = $true; $list.ShowGroups = $true
-    [void]$list.Columns.Add('Name', 380)
-    [void]$list.Columns.Add('Project', 160)
-    [void]$list.Columns.Add('Detail', 380)
+    $list.Dock = 'Fill'
+    $list.View = 'Details'
+    $list.CheckBoxes = $true
+    $list.FullRowSelect = $true
+    $list.MultiSelect = $false
+    $list.HideSelection = $true
+    $list.GridLines = $true
+    [void]$list.Columns.Add('Type', 150)
+    [void]$list.Columns.Add('Name', 360)
+    [void]$list.Columns.Add('Project', 150)
+    [void]$list.Columns.Add('Detail', 360)
 
-    $bottom = New-Object System.Windows.Forms.Panel
-    $bottom.Dock = 'Bottom'; $bottom.Height = 46
+    # bottom: count on the left, Export / Cancel on the right
     $count = New-Object System.Windows.Forms.Label
-    $count.AutoSize = $true; $count.Location = New-Object System.Drawing.Point(10, 15)
-    $ok = New-Object System.Windows.Forms.Button
-    $ok.Text = 'Export'; $ok.Width = 100; $ok.Anchor = 'Top,Right'; $ok.DialogResult = 'OK'
-    $cancel = New-Object System.Windows.Forms.Button
-    $cancel.Text = 'Cancel'; $cancel.Width = 100; $cancel.Anchor = 'Top,Right'; $cancel.DialogResult = 'Cancel'
-    $bottom.Controls.AddRange(@($count, $ok, $cancel))
-    $placeButtons = { $cancel.Location = New-Object System.Drawing.Point(($bottom.ClientSize.Width - 112), 10); $ok.Location = New-Object System.Drawing.Point(($bottom.ClientSize.Width - 220), 10) }
-    $bottom.Add_Resize($placeButtons)
-    $form.AcceptButton = $ok; $form.CancelButton = $cancel
+    $count.AutoSize = $true
+    $count.Margin = New-Object System.Windows.Forms.Padding(8, 12, 4, 4)
+    $ok = & $newButton 'Export'
+    $ok.DialogResult = 'OK'
+    $cancel = & $newButton 'Cancel'
+    $cancel.DialogResult = 'Cancel'
+    $buttons = New-Object System.Windows.Forms.FlowLayoutPanel
+    $buttons.Dock = 'Right'
+    $buttons.AutoSize = $true
+    $buttons.AutoSizeMode = 'GrowAndShrink'
+    $buttons.FlowDirection = 'RightToLeft'
+    $buttons.WrapContents = $false
+    $buttons.Padding = New-Object System.Windows.Forms.Padding(4, 6, 6, 6)
+    $buttons.Controls.AddRange(@($cancel, $ok))
+    $bottom = New-Object System.Windows.Forms.Panel
+    $bottom.Dock = 'Bottom'
+    $bottom.Height = 52
+    $bottom.Controls.Add($buttons)
+    $bottom.Controls.Add($count)
+    $form.AcceptButton = $ok
+    $form.CancelButton = $cancel
 
     $updateCount = {
         $n = @($state.Values | Where-Object { $_ }).Count
@@ -433,17 +475,15 @@ function Show-CheckboxPicker($Inventory) {
     $fill = {
         $script:pickerBusy = $true
         $list.BeginUpdate()
-        $list.Items.Clear(); $list.Groups.Clear()
+        $list.Items.Clear()
         $f = $filter.Text.Trim()
-        $groups = @{}
         foreach ($i in $Inventory) {
             if ($f -and "$($i.Category) $($i.Name) $($i.Project) $($i.Detail)".IndexOf($f, [System.StringComparison]::OrdinalIgnoreCase) -lt 0) { continue }
-            if (-not $groups.ContainsKey($i.Category)) { $groups[$i.Category] = $list.Groups.Add($i.Category, $i.Category) }
-            $item = New-Object System.Windows.Forms.ListViewItem([string]$i.Name)
+            $item = New-Object System.Windows.Forms.ListViewItem([string]$i.Category)
+            [void]$item.SubItems.Add([string]$i.Name)
             [void]$item.SubItems.Add([string]$i.Project)
             [void]$item.SubItems.Add([string]$i.Detail)
             $item.Tag = $i.Key
-            $item.Group = $groups[$i.Category]
             $item.Checked = [bool]$state[$i.Key]
             [void]$list.Items.Add($item)
         }
@@ -462,11 +502,11 @@ function Show-CheckboxPicker($Inventory) {
     $btnAll.Add_Click({ foreach ($it in $list.Items) { $it.Checked = $true } })
     $btnNone.Add_Click({ foreach ($it in $list.Items) { $it.Checked = $false } })
 
+    # dock order: the Fill control is added first so the Top / Bottom panels keep their space
     $form.Controls.Add($list)
     $form.Controls.Add($top)
-    $form.Controls.Add($hint)
     $form.Controls.Add($bottom)
-    $form.Add_Shown({ & $placeButtons; $form.Activate(); $filter.Focus() })
+    $form.Add_Shown({ $form.Activate(); $filter.Focus() })
     & $fill
 
     $result = $form.ShowDialog()

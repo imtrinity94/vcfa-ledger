@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026.4.2 - 2026-12-01
+
+- `-Select` window: each row shows its type again (Type column, like the old grid) instead of group headers
+- Buttons size themselves to their text, so labels are no longer cut off on scaled displays; the window scales with Windows display settings
+
 ## 2026.4.1 - 2026-12-01
 
 - `-Select` on Windows now opens a checkbox list instead of the Out-GridView grid: tick what you want (a click anywhere on a row ticks it), no Ctrl/Shift multi-select needed. Objects are grouped by type, with a filter box, Tick all / Untick all for the shown rows and a running count. If the window can't be opened, the console menu is used
