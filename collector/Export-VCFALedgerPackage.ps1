@@ -80,7 +80,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ToolName    = 'VCFA Ledger Collector'
-$ToolVersion = '2026.8.1'
+$ToolVersion = '2026.8.2'
 $FormatVersion = '1.0'
 
 # =====================================================================================
@@ -1047,6 +1047,8 @@ $CciKinds = @(
     @{ Re = '(?i)^firewallpolicies$';                      Kind = 'firewall-policy';      Cat = 'Distributed firewall' }
     @{ Re = '(?i)^(vpc|tgw)gatewayfirewallpolicies$|^tgwfirewallpolicies$'; Kind = 'gateway-firewall-policy'; Cat = 'Gateway firewall' }
     @{ Re = '(?i)^securityprofiles$';                      Kind = 'security-profile';     Cat = 'Security profiles' }
+    # which VPCs a security profile is applied to (the portal's "VPC Applied To")
+    @{ Re = '(?i)^securityprofileattachments$';            Kind = 'security-profile-attachment'; Cat = 'Security profile attachments' }
     @{ Re = '(?i)^(vpc)?networksecuritygroups$';           Kind = 'security-group';       Cat = 'Security groups' }
     @{ Re = '(?i)natrules$';                               Kind = 'nat-rule';             Cat = 'NAT rules' }
     @{ Re = '(?i)staticroutes$';                           Kind = 'static-route';         Cat = 'Static routes' }
@@ -1401,6 +1403,7 @@ $AllAppsFolders = @{
     'subnet' = 'networking/subnets'; 'subnet-set' = 'networking/subnet-sets'
     'firewall-policy' = 'firewall/distributed'; 'gateway-firewall-policy' = 'firewall/gateway'
     'security-profile' = 'firewall/security-profiles'; 'security-group' = 'firewall/groups'
+    'security-profile-attachment' = 'firewall/security-profile-attachments'
     'nat-rule' = 'networking/nat-rules'; 'static-route' = 'networking/static-routes'
     'gateway-connection' = 'networking/gateway-connections'; 'vpc-service-profile' = 'networking/vpc-service-profiles'
     'network-limit' = 'networking/limits'; 'k8s-policy' = 'policies/kubernetes'

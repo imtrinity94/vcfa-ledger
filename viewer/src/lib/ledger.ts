@@ -44,6 +44,7 @@ export type Kind =
   | "gateway-firewall-policy"
   | "security-profile"
   | "security-group"
+  | "security-profile-attachment"
   | "k8s-policy"
   | "user"
   | "group"
@@ -98,6 +99,7 @@ export const KINDS: { kind: Kind; label: string; single: string }[] = [
   { kind: "gateway-firewall-policy", label: "Gateway Firewall", single: "Gateway Firewall Policy" },
   { kind: "security-profile", label: "Security Profiles", single: "Security Profile" },
   { kind: "security-group", label: "Groups", single: "Group" },
+  { kind: "security-profile-attachment", label: "Security Profile Attachments", single: "Security Profile Attachment" },
   { kind: "k8s-policy", label: "Kubernetes Policies", single: "Kubernetes Policy" },
   { kind: "user", label: "Users", single: "User" },
   { kind: "group", label: "User Groups", single: "User Group" },

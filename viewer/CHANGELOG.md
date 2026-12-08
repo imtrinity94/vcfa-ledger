@@ -2,6 +2,10 @@
 
 Year-based versions (YEAR.MINOR.PATCH), single source in `package.json`.
 
+## 2026.14.3 - 2026-12-08
+
+- All Apps, Firewall > Security Profiles: the portal's columns, Name with a Default chip, Security Strategy, Gateway Firewall Activation (read-only On / Off switch) and VPC Applied To (from security profile attachments, collector 2026.8.2+)
+
 ## 2026.14.2 - 2026-12-08
 
 - All Apps, IP Management: two tabs as in the portal, IP Address Blocks and IP Quotas. The CCI's Limit objects are the portal's IP Quotas, so packages from collector 2026.6.0-2026.8.0 that listed them as "Network Limits" now show them under IP Quotas; the separate Limits tab is gone

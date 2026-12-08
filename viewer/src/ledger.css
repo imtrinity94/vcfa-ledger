@@ -396,3 +396,11 @@
 .ex-act { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 .ok-callout { border-color: var(--ok); }
 @media (max-width: 600px) { .ex-list li { flex-direction: column; gap: 0; } }
+
+/* All Apps: portal-style Default chip and read-only On/Off switch */
+.vl-chip-default { display: inline-block; margin-left: 10px; padding: 1px 9px; border-radius: 10px; background: #485b6b; color: #fff; font-size: 11px; font-weight: 600; vertical-align: 1px; }
+.vl-toggle { display: inline-flex; align-items: center; gap: 8px; }
+.vl-toggle-track { width: 30px; height: 16px; border-radius: 8px; background: #565656; position: relative; display: inline-block; }
+.vl-toggle-dot { position: absolute; top: 3px; left: 3px; width: 10px; height: 10px; border-radius: 50%; background: #fff; }
+.vl-toggle.on .vl-toggle-track { background: var(--vx-blue, #0072a3); }
+.vl-toggle.on .vl-toggle-dot { left: 17px; }

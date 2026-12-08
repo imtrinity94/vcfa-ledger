@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.8.2 - 2026-12-08
+
+- All Apps: security profile attachments are exported (`firewall/security-profile-attachments`), so the viewer can show which VPCs each security profile is applied to
+
 ## 2026.8.1 - 2026-12-08
 
 - All Apps: the CCI's `Limit` objects are exported as IP quotas (`networking/ip-quotas`), which is what the portal shows under IP Management > IP Quotas; they were "network limits" before

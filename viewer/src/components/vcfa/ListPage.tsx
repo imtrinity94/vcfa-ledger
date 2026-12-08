@@ -20,7 +20,7 @@ const fmt = (v: unknown) => {
 
 interface Col {
   label: string;
-  get: (o: LedgerObject, j: J) => string;
+  get: (o: LedgerObject, j: J, l?: Ledger) => string;
   render?: (o: LedgerObject, j: J) => ReactNode;
   width?: string;
 }
@@ -55,6 +55,20 @@ const tagChips = (o: LedgerObject) => {
 const ACCOUNT_TYPES: Record<string, string> = { vsphere: "vCenter", nsxt: "NSX", nsxv: "NSX-V", vmc: "VMware Cloud on AWS", aws: "AWS", azure: "Azure", gcp: "GCP", vcf: "VCF" };
 
 // ---- All Apps (collector 2026.5.0+)
+/** On / Off switch drawn like the portal's (read-only). */
+const toggle = (on: boolean) => (
+  <span className={`vl-toggle ${on ? "on" : ""}`} aria-label={on ? "On" : "Off"}>
+    <span className="vl-toggle-track"><span className="vl-toggle-dot" /></span> {on ? "On" : "Off"}
+  </span>
+);
+const truthy = (v: unknown): boolean => v === true || (typeof v === "string" && /^(true|on|enabled?)$/i.test(v)) || (!!v && typeof v === "object" && truthy((v as J).enabled ?? (v as J).enable));
+const isDefaultProfile = (j: J) => truthy(pickSpec(j, /^(is)?default$/i)) || /default/i.test(str((metaOf(j).labels as J | undefined)?.["nsx.vmware.com/default"] ?? ""));
+/** VPCs a security profile is applied to: attachments that name the profile. */
+const attachedVpcs = (profile: string, l: Ledger | null) => {
+  if (!l) return 0;
+  return l.objects.filter((x) => x.type === "security-profile-attachment" && JSON.stringify(readJson(l, x.path) ?? {}).includes(`"${profile}"`)).length;
+};
+
 /** First value in a CCI object's spec (searched two levels deep) whose key matches. */
 const pickSpec = (j: J, re: RegExp): unknown => {
   const sp = specOf(j);
@@ -173,7 +187,18 @@ const AA_COLS: Partial<Record<Kind, Col[]>> = {
   "network-limit": cciCols("network-limit", "Limits"),
   "firewall-policy": cciCols("firewall-policy", "Rules"),
   "gateway-firewall-policy": cciCols("gateway-firewall-policy", "Rules"),
-  "security-profile": cciCols("security-profile", "Configuration"),
+  // the portal's Firewall > Security Profiles columns; the CCI spec is read by field name pattern
+  "security-profile": [
+    { label: "Name", get: (o) => o.name, render: (o, j) => (
+      <>
+        {o.name}
+        {isDefaultProfile(j) && <span className="vl-chip-default">Default</span>}
+      </>
+    ) },
+    { label: "Security Strategy", get: (_o, j) => str(pickSpec(j, /strateg/i) ?? "none") },
+    { label: "Gateway Firewall Activation", get: (_o, j) => (truthy(pickSpec(j, /gateway.?firewall|firewall.?(enabled|activation|enable)/i)) ? "On" : "Off"), render: (_o, j) => toggle(truthy(pickSpec(j, /gateway.?firewall|firewall.?(enabled|activation|enable)/i))) },
+    { label: "VPC Applied To", get: (o, _j, l) => String(attachedVpcs(o.name, l ?? null)) },
+  ],
   "security-group": cciCols("security-group", "Members"),
   "k8s-policy": cciCols("k8s-policy", "Configuration"),
   "project-role": cciCols("project-role", "Configuration"),
@@ -407,9 +432,9 @@ function ObjectList({ kind, title, ledger, onNav, embedded }: { kind: Kind; titl
   const rows = useMemo(() => {
     const s = q.trim().toLowerCase();
     return all
-      .filter((x) => (!ptype || policyTypeLabel(x.j.typeId) === ptype) && (!s || cols.some((c) => c.get(x.o, x.j).toLowerCase().includes(s))))
-      .sort((a, b) => cols[sort.i].get(a.o, a.j).localeCompare(cols[sort.i].get(b.o, b.j), undefined, { numeric: true }) * sort.dir);
-  }, [all, q, sort, ptype, cols]);
+      .filter((x) => (!ptype || policyTypeLabel(x.j.typeId) === ptype) && (!s || cols.some((c) => c.get(x.o, x.j, ledger).toLowerCase().includes(s))))
+      .sort((a, b) => cols[sort.i].get(a.o, a.j, ledger).localeCompare(cols[sort.i].get(b.o, b.j, ledger), undefined, { numeric: true }) * sort.dir);
+  }, [all, q, sort, ptype, cols, ledger]);
 
   return (
     <div className="vl">
@@ -452,9 +477,9 @@ function ObjectList({ kind, title, ledger, onNav, embedded }: { kind: Kind; titl
             onKeyDown={(e) => e.key === "Enter" && onNav(o.key)}
           >
             {cols.map((c, i) => (
-              <span key={c.label} className={i === 0 ? "vl-name" : undefined} title={c.get(o, j)}>
+              <span key={c.label} className={i === 0 ? "vl-name" : undefined} title={c.get(o, j, ledger)}>
                 {i === 0 && kind === "catalog-item" && <ItemIcon o={o} l={ledger} size={18} />}
-                {c.render ? c.render(o, j) : c.get(o, j)}
+                {c.render ? c.render(o, j) : c.get(o, j, ledger)}
                 {i === 0 && o.selectedBy === "dependency" && <span className="tag" title="Added to the export as a dependency">dep</span>}
               </span>
             ))}
