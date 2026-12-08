@@ -208,6 +208,22 @@ const nsUseCell = (j: J, what: "cpu" | "memory" | "storage") => {
   );
 };
 
+/**
+ * A security group's members as its record lists them (IPs, criteria, member lists). System groups
+ * often carry no member data (NSX resolves them at run time), so that is "Not captured", not "none".
+ */
+const groupMembers = (j: J): string => {
+  const sp = specOf(j);
+  const parts: string[] = [];
+  for (const [k, v] of Object.entries(sp)) {
+    if (!/member|criteri|expression|ipaddress|macaddress|vmnames?$|segment|subnet|tags?$|selector/i.test(k)) continue;
+    if (Array.isArray(v) && v.length) parts.push(`${aa.label(k)}: ${v.map((x) => (x && typeof x === "object" ? str((x as J).name ?? x) : str(x))).join(", ")}`);
+    else if (v && typeof v === "object" && Object.keys(v as J).length) parts.push(`${aa.label(k)}: ${str(v)}`);
+    else if (typeof v === "string" && v) parts.push(`${aa.label(k)}: ${v}`);
+  }
+  return parts.length ? parts.join(" · ") : NC;
+};
+
 /** Default SNAT IP of a VPC from its IP address allocation (collector 2026.8.4+), when the package has one. */
 const vpcSnatIp = (o: LedgerObject, l: Ledger | null): string | undefined => {
   if (!l) return undefined;
@@ -447,13 +463,14 @@ const AA_COLS: Partial<Record<Kind, Col[]>> = {
     ) },
     { label: "Project", get: (_o, j) => str(metaOf(j).namespace) || "-" },
     { label: "Region", get: (_o, j) => str(specOf(j).regionName) },
-    { label: "Members", get: (_o, j) => cciSummary("security-group", j) || "-" },
+    { label: "Members", get: (_o, j) => groupMembers(j) },
   ],
   "vpc-security-group": [
     { label: "Name", get: (o) => o.name },
     { label: "VPC", get: (_o, j) => str(specOf(j).vpcName) },
     { label: "Region", get: (_o, j) => str(specOf(j).regionName) },
     { label: "System Owned", get: (_o, j) => (truthy(specOf(j).systemOwned) ? "Yes" : "No") },
+    { label: "Members", get: (_o, j) => groupMembers(j) },
   ],
   "k8s-policy": cciCols("k8s-policy", "Configuration"),
   "project-role": cciCols("project-role", "Configuration"),
