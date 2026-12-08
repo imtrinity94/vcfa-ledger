@@ -2,6 +2,10 @@
 
 Year-based versions (YEAR.MINOR.PATCH), single source in `package.json`.
 
+## 2026.18.2 - 2026-12-08
+
+- Blueprint (cloud template) page shows the YAML first, then the Solution diagram and links, as the catalog item page does with its form
+
 ## 2026.18.1 - 2026-12-08
 
 - Firewall > Groups and VPC groups: Members lists what the group record holds (IP addresses, criteria, member lists); a group with no member data, such as a system group NSX resolves at run time, shows "Not captured" instead of a dash

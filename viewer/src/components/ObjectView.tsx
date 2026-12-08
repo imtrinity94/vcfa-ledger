@@ -440,6 +440,8 @@ function PropertyGroupView({ o, l }: { o: LedgerObject; l: Ledger }) {
 }
 
 /** All Apps objects: the spec (CCI) or the tenant API fields as readable rows, plus status conditions. */
+const BODY_FIRST = new Set<string>(["catalog-item", "template"]);
+
 function AllAppsView({ main, kind, name, ledger }: { main: J | null; kind: string; name: string; ledger: Ledger }) {
   const rows = detailRows(main);
   const conds = conditions(main);
@@ -592,14 +594,15 @@ export function ObjectView({ o, ledger, onNav }: { o: LedgerObject; ledger: Ledg
         {desc && o.type !== "property-group" && o.type !== "catalog-item" && <p className="el-desc">{desc}</p>}
       </div>
 
-      {o.type === "catalog-item" && body}
+      {/* the main content first for a catalog item (request form) and a blueprint (YAML) */}
+      {BODY_FIRST.has(o.type) && body}
       {(component(o).length > 1 || o.out.some((r) => !r.obj)) && (
         <Card title="Solution" extra={<span className="muted small">everything linked to this {kindLabel(o.type).toLowerCase()}</span>}>
           <ChainDiagram start={o} onNav={onNav} />
         </Card>
       )}
 
-      {o.type !== "catalog-item" && body}
+      {!BODY_FIRST.has(o.type) && body}
       <References o={o} onNav={onNav} ledger={ledger} />
 
       <Card title="Files in the package" extra={<span className="count">{o.files.length}</span>}>
