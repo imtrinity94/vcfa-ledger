@@ -17,7 +17,40 @@ export type Kind =
   | "network-profile"
   | "storage-profile"
   | "tag"
-  | "vro-workflow";
+  | "vro-workflow"
+  // All Apps organizations (collector 2026.5.0+)
+  | "project"
+  | "region"
+  | "zone"
+  | "vm-class"
+  | "storage-class"
+  | "content-library"
+  | "content-library-item"
+  | "namespace"
+  | "namespace-class"
+  | "vpc"
+  | "connectivity-profile"
+  | "transit-gateway"
+  | "ip-block"
+  | "ip-quota"
+  | "subnet"
+  | "subnet-set"
+  | "nat-rule"
+  | "static-route"
+  | "gateway-connection"
+  | "vpc-service-profile"
+  | "network-limit"
+  | "firewall-policy"
+  | "gateway-firewall-policy"
+  | "security-profile"
+  | "security-group"
+  | "k8s-policy"
+  | "user"
+  | "group"
+  | "role"
+  | "service-account"
+  | "project-role"
+  | "project-role-binding";
 
 export const KINDS: { kind: Kind; label: string; single: string }[] = [
   { kind: "template", label: "Cloud Templates", single: "Cloud Template" },
@@ -37,6 +70,38 @@ export const KINDS: { kind: Kind; label: string; single: string }[] = [
   { kind: "storage-profile", label: "Storage Profiles", single: "Storage Profile" },
   { kind: "tag", label: "Tags", single: "Tag" },
   { kind: "vro-workflow", label: "vRO Workflows", single: "vRO Workflow" },
+  { kind: "project", label: "Projects", single: "Project" },
+  { kind: "region", label: "Regions", single: "Region" },
+  { kind: "zone", label: "Zones", single: "Zone" },
+  { kind: "namespace", label: "Namespaces", single: "Namespace" },
+  { kind: "namespace-class", label: "Namespace Classes", single: "Namespace Class" },
+  { kind: "vm-class", label: "VM Classes", single: "VM Class" },
+  { kind: "storage-class", label: "Storage Classes", single: "Storage Class" },
+  { kind: "content-library", label: "Content Libraries", single: "Content Library" },
+  { kind: "content-library-item", label: "VM Images", single: "VM Image" },
+  { kind: "vpc", label: "Virtual Private Clouds", single: "VPC" },
+  { kind: "connectivity-profile", label: "Connectivity Profiles", single: "Connectivity Profile" },
+  { kind: "transit-gateway", label: "Transit Gateways", single: "Transit Gateway" },
+  { kind: "ip-block", label: "IP Address Blocks", single: "IP Address Block" },
+  { kind: "ip-quota", label: "IP Quotas", single: "IP Quota" },
+  { kind: "subnet", label: "Subnets", single: "Subnet" },
+  { kind: "subnet-set", label: "Subnet Sets", single: "Subnet Set" },
+  { kind: "nat-rule", label: "NAT Rules", single: "NAT Rule" },
+  { kind: "static-route", label: "Static Routes", single: "Static Route" },
+  { kind: "gateway-connection", label: "Gateway Connections", single: "Gateway Connection" },
+  { kind: "vpc-service-profile", label: "VPC Service Profiles", single: "VPC Service Profile" },
+  { kind: "network-limit", label: "Network Limits", single: "Network Limit" },
+  { kind: "firewall-policy", label: "Distributed Firewall", single: "Distributed Firewall Policy" },
+  { kind: "gateway-firewall-policy", label: "Gateway Firewall", single: "Gateway Firewall Policy" },
+  { kind: "security-profile", label: "Security Profiles", single: "Security Profile" },
+  { kind: "security-group", label: "Groups", single: "Group" },
+  { kind: "k8s-policy", label: "Kubernetes Policies", single: "Kubernetes Policy" },
+  { kind: "user", label: "Users", single: "User" },
+  { kind: "group", label: "User Groups", single: "User Group" },
+  { kind: "role", label: "Roles", single: "Role" },
+  { kind: "service-account", label: "Service Accounts", single: "Service Account" },
+  { kind: "project-role", label: "Project Roles", single: "Project Role" },
+  { kind: "project-role-binding", label: "Project Role Bindings", single: "Project Role Binding" },
 ];
 
 export const kindLabel = (k: string) => KINDS.find((x) => x.kind === k)?.single ?? k;
@@ -244,7 +309,24 @@ export const REL_LABEL: Record<string, [string, string]> = {
   "needs-tag": ["Constrained to tag", "Required by template"],
   "has-tag": ["Tagged", "Tagged on"],
   "in-account": ["In cloud account", "Contains"],
+  // All Apps
+  "in-region": ["In region", "In this region"],
+  "in-project": ["In project", "Namespaces"],
+  "in-library": ["In content library", "VM images"],
+  "uses-namespace-class": ["Uses namespace class", "Used by"],
+  "uses-vpc": ["Uses VPC", "Used by namespace"],
+  "uses-connectivity-profile": ["Uses connectivity profile", "Used by VPC"],
+  "uses-transit-gateway": ["Uses transit gateway", "Used by"],
+  "uses-vm-class": ["Uses VM class", "Used by template"],
+  "uses-storage-class": ["Uses storage class", "Used by template"],
+  "uses-image": ["Uses VM image", "Used by template"],
+  "offers-vm-class": ["Offers VM class", "Offered by namespace class"],
+  "offers-storage-class": ["Offers storage class", "Offered by namespace class"],
+  "offers-content-library": ["Offers content library", "Offered by namespace class"],
 };
+
+/** Links that tie a whole organization together (shared regions, projects, classes); solutions don't walk through them. */
+const SHARED_RELS = new Set(["from-source", "applies-to", "has-tag", "needs-tag", "in-account", "in-region", "in-project", "in-library", "offers-vm-class", "offers-storage-class", "offers-content-library", "uses-vm-class", "uses-storage-class"]);
 
 export function relLabel(rel: string, dir: "out" | "in") {
   const l = REL_LABEL[rel];
@@ -258,7 +340,7 @@ export function component(start: LedgerObject): LedgerObject[] {
   for (let i = 0; i < out.length; i++) {
     for (const r of [...out[i].out, ...out[i].in]) {
       // content sources and the policies on them tie everything together; don't walk through them
-      if (r.rel === "from-source" || r.rel === "applies-to" || r.rel === "has-tag" || r.rel === "needs-tag" || r.rel === "in-account") continue;
+      if (SHARED_RELS.has(r.rel)) continue;
       if (r.obj && !seen.has(r.obj.key)) {
         seen.add(r.obj.key);
         out.push(r.obj);

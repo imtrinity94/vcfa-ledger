@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { KINDS, solutions, type Ledger } from "../lib/ledger";
 import { KindIcon } from "./Icons";
+import { getSections, isAllAppsLayout } from "../lib/sections";
 
 function fmtDate(s?: string) {
   if (!s) return "";
@@ -8,8 +9,13 @@ function fmtDate(s?: string) {
   return isNaN(+d) ? s : d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
+/** All Apps tiles shown even when empty */
+const CORE_AA = new Set<string>(["template", "catalog-item", "project", "region", "namespace", "namespace-class", "vm-class", "storage-class", "content-library", "vpc"]);
+
 export function Overview({ ledger, onNav, onCatalog }: { ledger: Ledger; onNav: (key: string) => void; onCatalog: () => void }) {
   const m = ledger.manifest;
+  // tiles for the object types of this organization type (VM Apps or All Apps)
+  const layoutKinds = useMemo(() => new Set<string>(getSections().flatMap((sec) => sec.nav.flatMap((g) => g.items.map((it) => it.kind ?? "")))), [ledger]);
   const sols = useMemo(() => solutions(ledger), [ledger]);
   const deps = ledger.objects.filter((o) => o.selectedBy === "dependency").length;
   const log = m.log ?? [];
@@ -51,7 +57,7 @@ export function Overview({ ledger, onNav, onCatalog }: { ledger: Ledger; onNav: 
       </div>
 
       <div className="tiles">
-        {KINDS.map((k) => {
+        {KINDS.filter((k) => layoutKinds.has(k.kind) && (!isAllAppsLayout() || CORE_AA.has(k.kind) || ledger.objects.some((o) => o.type === k.kind))).map((k) => {
           const items = ledger.objects.filter((o) => o.type === k.kind);
           return (
             <button

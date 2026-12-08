@@ -6,7 +6,8 @@
  * so the three never disagree.
  */
 import { GX, GY, H, PAD, W, clip, layout } from "../components/ChainDiagram";
-import { SECTIONS } from "./sections";
+import { getSections } from "./sections";
+import { conditions, detailRows, isK8s } from "./allapps";
 import { component, kindLabel, langFor, policyTypeLabel, readJson, relLabel, solutions, vroStatus, type Kind, type Ledger, type LedgerObject } from "./ledger";
 
 type J = Record<string, unknown>;
@@ -436,6 +437,13 @@ function objectBlocks(o: LedgerObject, l: Ledger): Block[] {
     case "tag":
       b.push({ t: "kv", rows: [["Key", s(m.key)], ["Value", s(m.value) || "—"]] });
       break;
+    default: {
+      // All Apps objects: the spec (CCI) or the tenant API fields as rows
+      const rows = detailRows(j);
+      if (rows.length) b.push({ t: "h", level: 4, text: isK8s(j) ? "Specification" : "Details" }, { t: "kv", rows });
+      const conds = conditions(j);
+      if (conds.length) b.push({ t: "h", level: 4, text: "Status" }, { t: "table", head: ["Condition", "Status", "Reason"], rows: conds.map((c) => [s(c.type), s(c.status), s(c.reason ?? c.message)]) });
+    }
   }
   if (["custom-resource", "resource-action", "content-source", "cloud-account", "cloud-zone", "image-profile", "flavor-profile", "network-profile", "storage-profile"].includes(o.type)) {
     const rows = details(j, ["orgId", "description", "name", "id"]);
@@ -518,7 +526,7 @@ export function buildReport(l: Ledger, red: (t: string) => string): ReportDoc {
 
   // The VCF Automation tabs, in UI order
   const done = new Set<Kind>();
-  for (const sec of SECTIONS) {
+  for (const sec of getSections()) {
     if (sec.id === "home") continue;
     const items = sec.nav.flatMap((g) => g.items).filter((it) => (it.kind ? !done.has(it.kind) && l.objects.some((o) => o.type === it.kind) : it.page === "event-topics" && l.topics.size > 0));
     if (!items.length) continue;

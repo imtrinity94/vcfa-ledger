@@ -9,7 +9,7 @@ import { fetchPackage, shareLink } from "./lib/fetchPackage";
 import { Catalog } from "./components/vcfa/Catalog";
 import { VNav } from "./components/vcfa/VNav";
 import { ListPage, pageCount } from "./components/vcfa/ListPage";
-import { SECTIONS, firstPage, pageForKind, pageInfo, sectionOf, type PageId, type SectionId } from "./lib/sections";
+import { firstPage, getSections, isAllAppsLayout, pageForKind, pageInfo, setLayoutFor, visibleSections, type PageId, type SectionId } from "./lib/sections";
 import { BackToTop } from "./components/BackToTop";
 import { Logo } from "./components/Icons";
 import { APP_VERSION } from "./version";
@@ -90,6 +90,7 @@ export default function App() {
       await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
       try {
         const l = await parseLedger(buf, name);
+        setLayoutFor(l.manifest.source?.orgType);
         setLedger(l);
         setSourceUrl(fromUrl ?? null);
         // keep ?url= in the address bar for packages opened from a link, drop it otherwise
@@ -170,6 +171,7 @@ export default function App() {
   }, [loadBuffer]);
 
   const goHome = useCallback(() => {
+    setLayoutFor(undefined);
     setLedger(null);
     setError(null);
     setSourceUrl(null);
@@ -189,6 +191,7 @@ export default function App() {
         return;
       }
       if (!url && cur) {
+        setLayoutFor(undefined);
         setLedger(null);
         setSourceUrl(null);
         setError(null);
@@ -242,9 +245,13 @@ export default function App() {
   lastTab.current = tab;
   const counts = useMemo(() => {
     const c: Partial<Record<PageId, number>> = {};
-    if (ledger) for (const sec of SECTIONS) for (const g of sec.nav) for (const it of g.items) c[it.page] = pageCount(it.page, ledger);
+    if (ledger) for (const sec of getSections()) for (const g of sec.nav) for (const it of g.items) c[it.page] = pageCount(it.page, ledger);
     return c;
   }, [ledger]);
+  // All Apps hides nav entries the package has nothing for
+  const sections = useMemo(() => visibleSections((p) => counts[p]), [counts]);
+  const sectionOf = (id: SectionId) => sections.find((x) => x.id === id) ?? sections[0];
+  const catalogPage: PageId = isAllAppsLayout() ? "aa-catalog" : "catalog";
   const openTab = (id: SectionId) => {
     const first = firstPage(sectionOf(id));
     go(first ? { kind: "page", page: first } : { kind: "overview" });
@@ -364,7 +371,7 @@ export default function App() {
       ) : (
         <>
           <nav className="vtabs" aria-label="Sections">
-            {SECTIONS.map((sec) => (
+            {sections.map((sec) => (
               <button key={sec.id} className={`vtab${tab === sec.id ? " on" : ""}`} onClick={() => openTab(sec.id)}>
                 {sec.label}
               </button>
@@ -374,9 +381,9 @@ export default function App() {
             {tab !== "home" && <VNav key={tab} section={sectionOf(tab)} active={activePage} counts={counts} onPage={(page) => go({ kind: "page", page })} />}
             <main className="main" ref={mainRef}>
               {error && <div className="callout warn">{error}</div>}
-              {view.kind === "overview" && <Overview ledger={ledger} onNav={(key) => go({ kind: "object", key })} onCatalog={() => go({ kind: "page", page: "catalog" })} />}
-              {view.kind === "page" && view.page === "catalog" && <Catalog ledger={ledger} onNav={(key) => go({ kind: "object", key })} />}
-              {view.kind === "page" && view.page !== "catalog" && <ListPage page={view.page} ledger={ledger} onNav={(key) => go({ kind: "object", key })} />}
+              {view.kind === "overview" && <Overview ledger={ledger} onNav={(key) => go({ kind: "object", key })} onCatalog={() => go({ kind: "page", page: catalogPage })} />}
+              {view.kind === "page" && (view.page === "catalog" || view.page === "aa-catalog") && <Catalog ledger={ledger} onNav={(key) => go({ kind: "object", key })} />}
+              {view.kind === "page" && view.page !== "catalog" && view.page !== "aa-catalog" && <ListPage page={view.page} ledger={ledger} onNav={(key) => go({ kind: "object", key })} />}
               {view.kind === "object" && obj && (
                 <>
                   <button className="vx-link vl-back" onClick={() => go({ kind: "page", page: activePage ?? "catalog" })}>

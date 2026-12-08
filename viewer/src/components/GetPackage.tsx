@@ -48,7 +48,7 @@ export function GetPackage({ onClose, onPick }: { onClose: () => void; onPick?: 
           </button>
         </div>
         <p className="gp-lede">
-          A <code>.vcfapkg</code> is made by the <strong>VCFA Ledger collector</strong>, a PowerShell script you run against one VCF Automation 9.x VM Apps organization. It only reads
+          A <code>.vcfapkg</code> is made by the <strong>VCFA Ledger collector</strong>, a PowerShell script you run against one VCF Automation 9.x VM Apps or All Apps organization (it works out which). It only reads
           (GET calls), saves everything to a folder plus one <code>.vcfapkg</code> file, and needs no modules.
         </p>
 
@@ -140,7 +140,7 @@ export function GetPackage({ onClose, onPick }: { onClose: () => void; onPick?: 
           <li>
             <strong>Find the package</strong>
             <p className="gp-note">
-              It is written next to where you ran the script: <code>VM Apps - &lt;org&gt;/&lt;org&gt;_&lt;yyyymmdd&gt;.vcfapkg</code>, beside a folder with the same content as
+              It is written next to where you ran the script: <code>VM Apps - &lt;org&gt;/&lt;org&gt;_&lt;yyyymmdd&gt;.vcfapkg</code> (or <code>All Apps - &lt;org&gt;/…</code>), beside a folder with the same content as
               plain JSON / YAML files you can commit to git. A second run on the same day gets <code>_2</code>, <code>_3</code>…
             </p>
           </li>

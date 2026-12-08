@@ -67,7 +67,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ToolName    = 'VCFA Ledger Collector'
-$ToolVersion = '2026.5.2'
+$ToolVersion = '2026.6.0'
 $FormatVersion = '1.0'
 
 # =====================================================================================
@@ -459,6 +459,8 @@ function Get-K8sList([string]$Path) {
 
 # Kubernetes resources never read: credentials, auth reviews, events
 $K8sSkip = '(?i)secret|token|credential|kubeconfig|^events$|reviews$|^bindings$'
+# Runtime / request objects, not configuration (deployments, requests, write-only and state objects)
+$K8sRuntime = '(?i)^instance|requests$|writes$|userevents$|allocationstates$|limitstates$|^clusterpolicyinsights$|ipaddressallocations$'
 
 # Every VMware resource the organization publishes through the Cloud Consumption Interface.
 # Namespaced resources are listed cluster-wide where allowed, otherwise once per project namespace.
@@ -468,14 +470,21 @@ function Get-CciResources([string[]]$ProjectNames) {
     foreach ($g in @(Get-P $groups @('groups'))) {
         $gname = "$(Get-P $g @('name'))"
         if ($gname -notmatch '(?i)vmware') { continue }
-        $gv = Get-P (Get-P $g @('preferredVersion')) @('groupVersion')
-        if (-not $gv) { $gv = Get-P (@(Get-P $g @('versions')) | Select-Object -First 1) @('groupVersion') }
-        if (-not $gv) { continue }
+        # Preferred version first, then the others: a resource can live only in an older version
+        # (each resource name is read once per group, from the first version that has it)
+        $gvs = New-Object System.Collections.Generic.List[string]
+        $pv = Get-P (Get-P $g @('preferredVersion')) @('groupVersion')
+        if ($pv) { $gvs.Add("$pv") }
+        foreach ($v in @(Get-P $g @('versions'))) { $x = "$(Get-P $v @('groupVersion'))"; if ($x -and -not $gvs.Contains($x)) { $gvs.Add($x) } }
+        $seen = @{}
+        foreach ($gv in $gvs) {
         try { $rl = Invoke-Vcfa "/cci/kubernetes/apis/$gv" }
         catch { Add-Log 'CCI' "/cci/kubernetes/apis/$gv" 'FAILED' 0 (Get-ErrMsg $_); continue }
         foreach ($res in @(Get-P $rl @('resources'))) {
             $rn = "$(Get-P $res @('name'))"
-            if (-not $rn -or $rn.Contains('/') -or $rn -match $K8sSkip) { continue }
+            if (-not $rn -or $rn.Contains('/') -or $rn -match $K8sSkip -or $rn -match $K8sRuntime) { continue }
+            if ($seen.ContainsKey($rn)) { continue }
+            $seen[$rn] = $true
             if (@(Get-P $res @('verbs')) -notcontains 'list') { continue }
             $kind = "$(Get-P $res @('kind'))"
             $nsd = [bool](Get-P $res @('namespaced'))
@@ -490,6 +499,7 @@ function Get-CciResources([string[]]$ProjectNames) {
                 }
             }
             $out.Add([pscustomobject]@{ groupVersion = $gv; resource = $rn; kind = $kind; namespaced = $nsd; items = $items.ToArray() })
+        }
         }
     }
     return , $out.ToArray()
@@ -779,23 +789,29 @@ Write-Step 'Reading inventory'
 $projects      = Get-Section 'Projects'            '/project-service/api/projects'
 if ($projects.Count -eq 0) { $projects = Get-Section 'Projects (iaas)' '/iaas/api/projects' }
 $blueprints    = Get-Section 'Cloud templates'     '/blueprint/api/blueprints'
+$sources = @(); $subsAll = @(); $topics = @(); $customTypes = @(); $resActions = @()
+if ($IsAllApps) {
+    # All Apps has no content sources, subscriptions or custom resources (the admin APIs answer 403);
+    # the catalog is read through the consumer API
+    $items     = Get-Section 'Catalog items'       '/catalog/api/items'
+} else {
 $sources       = Get-Section 'Content sources'     '/catalog/api/admin/sources'
 $items         = Get-Section 'Catalog items'       '/catalog/api/admin/items'
-# All Apps: without catalog admin rights the admin API answers 403; the consumer API still lists
-# the items this account is entitled to
-if ($IsAllApps -and $items.Count -eq 0 -and @($script:Log | Where-Object { $_.endpoint -eq '/catalog/api/admin/items' -and $_.message -match '^HTTP 403' }).Count) {
-    $items     = Get-Section 'Catalog items (entitled)' '/catalog/api/items'
 }
 $policies      = Get-Section 'Policies'            '/policy/api/policies?expandDefinition=true'
+if (-not $IsAllApps) {
 $subsAll       = Get-Section 'Subscriptions'       '/event-broker/api/subscriptions'
 $topics        = Get-Section 'Event topics'        '/event-broker/api/topics'
+}
 $abxActions    = @()
 if (-not $IsAllApps) {
 $abxActions    = Get-Section 'ABX actions'         '/abx/api/resources/actions'
 }
 $propGroups    = Get-Section 'Property groups'     '/properties/api/property-groups'
+if (-not $IsAllApps) {
 $customTypes   = Get-Section 'Custom resources'    '/form-service/api/custom/resource-types'
 $resActions    = Get-Section 'Resource actions'    '/form-service/api/custom/resource-actions'
+}
 $cloudAccounts = @(); $regions = @(); $zones = @(); $imageProfiles = @(); $flavorProfiles = @()
 $netProfiles   = @(); $storProfiles = @(); $tagsRaw = @()
 $fabricNets    = @()
@@ -818,7 +834,7 @@ if ($netProfiles.Count -gt 0) {
 # All Apps: regions, namespaces, classes, content libraries, networking (CCI), access
 $aaRegions = @(); $aaZones = @(); $aaNsSummaries = @(); $aaVmClasses = @(); $aaStorClasses = @()
 $aaLibraries = @(); $aaLibItems = @(); $aaUsers = @(); $aaGroups = @(); $aaRoles = @(); $aaSvcAccts = @()
-$aaCci = @()
+$aaCci = @(); $aaNsClasses = @()
 if ($IsAllApps) {
     $aaRegions     = Get-Section 'Regions'             '/cloudapi/v1/regions'               { Get-CloudList 'regions' }
     $aaZones       = Get-Section 'Zones'               '/cloudapi/v1/zones'                 { Get-CloudList 'zones' }
@@ -827,6 +843,10 @@ if ($IsAllApps) {
     $aaStorClasses = Get-Section 'Storage classes'     '/cloudapi/v1/storageClasses'        { Get-CloudList 'storageClasses' }
     $aaLibraries   = Get-Section 'Content libraries'   '/cloudapi/v1/contentLibraries'      { Get-CloudList 'contentLibraries' }
     $aaLibItems    = Get-Section 'Content library items' '/cloudapi/v1/contentLibraryItems' { Get-CloudList 'contentLibraryItems' }
+    # Namespace classes: tried on the tenant API (the CCI lists them too, when it publishes them)
+    foreach ($nc in @('/cloudapi/v1/supervisorNamespaceClasses', '/cloudapi/vcf/supervisorNamespaceClasses', '/cloudapi/v1/namespaceClasses', '/cloudapi/vcf/namespaceClasses')) {
+        if (Test-Endpoint "${nc}?page=1&pageSize=1" 'values') { $aaNsClasses = Get-Section 'Namespace classes' $nc; break }
+    }
     $aaUsers       = Get-Section 'Users'               '/cloudapi/1.0.0/users'
     $aaGroups      = Get-Section 'Groups'              '/cloudapi/1.0.0/groups'
     $aaRoles       = Get-Section 'Roles'               '/cloudapi/1.0.0/roles'
@@ -918,6 +938,20 @@ $CciKinds = @(
     @{ Re = '(?i)transitgateways?$';                       Kind = 'transit-gateway';      Cat = 'Transit gateways' }
     @{ Re = '(?i)^ip(address)?blocks?$';                   Kind = 'ip-block';             Cat = 'IP blocks' }
     @{ Re = '(?i)^ip.*quotas?$';                           Kind = 'ip-quota';             Cat = 'IP quotas' }
+    @{ Re = '(?i)^subnets$';                               Kind = 'subnet';               Cat = 'Subnets' }
+    @{ Re = '(?i)^subnetsets$';                            Kind = 'subnet-set';           Cat = 'Subnet sets' }
+    @{ Re = '(?i)^firewallpolicies$';                      Kind = 'firewall-policy';      Cat = 'Distributed firewall' }
+    @{ Re = '(?i)^(vpc|tgw)gatewayfirewallpolicies$|^tgwfirewallpolicies$'; Kind = 'gateway-firewall-policy'; Cat = 'Gateway firewall' }
+    @{ Re = '(?i)^securityprofiles$';                      Kind = 'security-profile';     Cat = 'Security profiles' }
+    @{ Re = '(?i)^(vpc)?networksecuritygroups$';           Kind = 'security-group';       Cat = 'Security groups' }
+    @{ Re = '(?i)natrules$';                               Kind = 'nat-rule';             Cat = 'NAT rules' }
+    @{ Re = '(?i)staticroutes$';                           Kind = 'static-route';         Cat = 'Static routes' }
+    @{ Re = '(?i)^gatewayconnections$';                    Kind = 'gateway-connection';   Cat = 'Gateway connections' }
+    @{ Re = '(?i)^vpcserviceprofiles$';                    Kind = 'vpc-service-profile';  Cat = 'VPC service profiles' }
+    @{ Re = '(?i)^limits$';                                Kind = 'network-limit';        Cat = 'Network limits' }
+    @{ Re = '(?i)^clusterpolicies$';                       Kind = 'k8s-policy';           Cat = 'Kubernetes policies' }
+    @{ Re = '(?i)^projectroles$';                          Kind = 'project-role';         Cat = 'Project roles' }
+    @{ Re = '(?i)^projectrolebindings$';                   Kind = 'project-role-binding'; Cat = 'Project role bindings' }
 )
 $cciSummary = New-Object System.Collections.Generic.List[object]
 if ($IsAllApps) {
@@ -957,6 +991,9 @@ if ($IsAllApps) {
             if ($map.Kind -eq 'namespace') { $cciNsNames[$nm] = $true }
             Add-InvX $map.Cat $map.Kind $o $id $nm $(if ($ns) { $ns } else { $null }) $d
         }
+    }
+    if (-not @($inventory | Where-Object { $_.Kind -eq 'namespace-class' }).Count) {
+        foreach ($o in $aaNsClasses) { Add-InvX 'Namespace classes' 'namespace-class' $o (Get-P $o @('id', 'name')) (Get-P $o @('name', 'id')) $null "$(Get-P $o @('description'))" }
     }
     # Namespaces from the tenant API when the CCI did not list any
     foreach ($o in $aaNsSummaries) {
@@ -1198,7 +1235,7 @@ do {
             }
             'catalog-item' {
                 Write-Host "  catalog    $($i.Name)"
-                $d = Get-Safe 'Catalog item' "/catalog/api/admin/items/$($i.Id)"
+                $d = Get-Safe 'Catalog item' $(if ($IsAllApps) { "/catalog/api/items/$($i.Id)" } else { "/catalog/api/admin/items/$($i.Id)" })
                 if (-not $d) { $d = $i.Obj }
                 $typeId = Get-P $d.type @('id')
                 $form = $null
@@ -1245,6 +1282,13 @@ $AllAppsFolders = @{
     'vpc' = 'networking/vpcs'; 'connectivity-profile' = 'networking/connectivity-profiles'
     'transit-gateway' = 'networking/transit-gateways'; 'ip-block' = 'networking/ip-blocks'; 'ip-quota' = 'networking/ip-quotas'
     'user' = 'access/users'; 'group' = 'access/groups'; 'role' = 'access/roles'; 'service-account' = 'access/service-accounts'
+    'subnet' = 'networking/subnets'; 'subnet-set' = 'networking/subnet-sets'
+    'firewall-policy' = 'firewall/distributed'; 'gateway-firewall-policy' = 'firewall/gateway'
+    'security-profile' = 'firewall/security-profiles'; 'security-group' = 'firewall/groups'
+    'nat-rule' = 'networking/nat-rules'; 'static-route' = 'networking/static-routes'
+    'gateway-connection' = 'networking/gateway-connections'; 'vpc-service-profile' = 'networking/vpc-service-profiles'
+    'network-limit' = 'networking/limits'; 'k8s-policy' = 'policies/kubernetes'
+    'project-role' = 'access/project-roles'; 'project-role-binding' = 'access/project-role-bindings'
 }
 $runtimeKeyFn = { param($r) $x = "$r".ToLowerInvariant(); foreach ($k in $abxExt.Keys) { if ($x.StartsWith($k)) { return $k } }; return $null }
 

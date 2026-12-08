@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026.6.0 - 2026-12-08
+
+- All Apps, based on the first lab run: the VM Apps-only design APIs (content sources, admin catalog, subscriptions, event topics, custom resources, resource actions) are no longer called for an All Apps org, where they answer 403; catalog items come from the consumer catalog API
+- Cloud Consumption Interface: every version of each API group is read, not only the preferred one, so resources that only live in an older version (e.g. namespace classes) are found; runtime objects (instances, requests, write-only and state objects, policy insights) are skipped instead of failing with 403
+- More All Apps objects: subnets, subnet sets, distributed and gateway firewall policies, security profiles, security groups, NAT rules, static routes, gateway connections, VPC service profiles, network limits, Kubernetes policies, project roles and role bindings; namespace classes are also looked up on the tenant API
+
 ## 2026.5.2 - 2026-12-08
 
 - All Apps: a `/cloudapi` list that rejects the paging parameters with 400 (seen on `/cloudapi/1.0.0/serviceAccounts`) is read again in one call without them

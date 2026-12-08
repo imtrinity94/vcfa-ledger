@@ -36,7 +36,7 @@ export function Landing({
               <span className="lp-title-sub">templates, subscriptions, policies and ABX, in one package</span>
             </h1>
             <p className="lp-lede">
-              Open a <code>.vcfapkg</code> exported by the VCFA Ledger collector from a VCF Automation 9.x VM Apps organization. See every customised object, how they link
+              Open a <code>.vcfapkg</code> exported by the VCFA Ledger collector from a VCF Automation 9.x VM Apps or All Apps organization. See every customised object, how they link
               together as a solution, and the YAML and code behind them.
             </p>
           </div>
@@ -86,7 +86,7 @@ export function Landing({
           <li className="flow-step">
             <strong>Run the collector</strong>
             <span>
-              <code>Export-VCFALedgerPackage.ps1</code> on Windows PowerShell 5.1 or PowerShell 7. Read-only, one VM Apps org at a time.
+              <code>Export-VCFALedgerPackage.ps1</code> on Windows PowerShell 5.1 or PowerShell 7. Read-only, one VM Apps or All Apps org at a time.
             </span>
           </li>
           <li className="flow-step">
@@ -102,7 +102,7 @@ export function Landing({
       </section>
 
       <footer className="lp-foot">
-        <span>VCFA Ledger · for VCF Automation 9.x VM Apps</span>
+        <span>VCFA Ledger · for VCF Automation 9.x VM Apps and All Apps</span>
         <span>
           Sister tool of <a href="https://vro-package-viewer.vercel.app/" target="_blank" rel="noreferrer">vRO Peekage</a>
         </span>

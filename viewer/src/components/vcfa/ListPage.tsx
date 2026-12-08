@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { policyTypeLabel, readJson, relLabel, vroStatus, type Ledger, type LedgerObject, type Kind } from "../../lib/ledger";
 import { pageInfo, type PageId } from "../../lib/sections";
 import { ItemIcon } from "./Catalog";
+import { aa, cciSummary, conditionStatus, metaOf, specOf } from "../../lib/allapps";
 
 /**
  * VCF Automation style list pages (Clarity datagrid): one per left-nav entry.
@@ -33,7 +34,7 @@ const SOURCE_TYPES: Record<string, string> = {
   "com.gitlab.blueprint": "GitLab",
 };
 
-const statusChip = (s: string) => (s ? <span className={`vl-status ${/released|on|enabled|active/i.test(s) ? "ok" : /draft/i.test(s) ? "info" : ""}`}>{s}</span> : null);
+const statusChip = (s: string) => (s ? <span className={`vl-status ${/released|on|enabled|active|ready|realized/i.test(s) ? "ok" : /draft/i.test(s) ? "info" : ""}`}>{s}</span> : null);
 const updated = (j: J) => fmt(j.updatedAt ?? j.lastUpdatedAt ?? j.createdAt);
 const updatedBy = (j: J) => str(j.updatedBy ?? j.lastUpdatedBy ?? j.createdBy);
 
@@ -53,7 +54,121 @@ const tagChips = (o: LedgerObject) => {
 };
 const ACCOUNT_TYPES: Record<string, string> = { vsphere: "vCenter", nsxt: "NSX", nsxv: "NSX-V", vmc: "VMware Cloud on AWS", aws: "AWS", azure: "Azure", gcp: "GCP", vcf: "VCF" };
 
+// ---- All Apps (collector 2026.5.0+)
+const yn = (v: unknown) => (v === true ? "Yes" : v === false ? "No" : "");
+const cciCreated = (_o: LedgerObject, j: J) => fmt(metaOf(j).creationTimestamp);
+/** Columns for Kubernetes-style objects from the Cloud Consumption Interface. */
+const cciCols = (kind: Kind, summary: string): Col[] => [
+  { label: "Name", get: (o) => o.name },
+  { label: "Project", get: (_o, j) => str(metaOf(j).namespace) },
+  { label: "Region", get: (_o, j) => str(specOf(j).regionName) },
+  { label: summary, get: (_o, j) => cciSummary(kind, j) },
+  { label: "Status", get: (_o, j) => conditionStatus(j), render: (_o, j) => statusChip(conditionStatus(j)) },
+  { label: "Created", get: cciCreated },
+];
+const AA_COLS: Partial<Record<Kind, Col[]>> = {
+  project: [
+    { label: "Name", get: (o) => o.name },
+    { label: "Description", get: (_o, j) => str(j.description) },
+    { label: "Administrators", get: (_o, j) => aa.names(((j.administrators as J[] | undefined) ?? []).map((x) => ({ name: x.email ?? x.name }))) },
+    { label: "Members", get: (_o, j) => String(((j.members as unknown[] | undefined) ?? []).length + ((j.viewers as unknown[] | undefined) ?? []).length + ((j.administrators as unknown[] | undefined) ?? []).length) },
+  ],
+  region: [
+    { label: "Name", get: (o) => o.name },
+    { label: "Load Balancer", get: (_o, j) => str(j.loadBalancerType) },
+    { label: "Supervisors", get: (_o, j) => aa.names(j.supervisors) },
+    { label: "Storage Policies", get: (_o, j) => aa.names(j.storagePolicies) },
+    { label: "Status", get: (_o, j) => (str(j.status) === "******" ? "" : str(j.status)), render: (_o, j) => statusChip(str(j.status) === "******" ? "" : str(j.status)) },
+  ],
+  zone: [
+    { label: "Name", get: (o) => o.name },
+    { label: "Region", get: (_o, j) => str((j.region as J | undefined)?.name) },
+    { label: "CPU Limit", get: (_o, j) => aa.ghz(j.cpuLimitMHz) },
+    { label: "CPU Used", get: (_o, j) => aa.ghz(j.cpuUsedMHz) },
+    { label: "Memory Limit", get: (_o, j) => aa.gib(j.memoryLimitMiB) },
+    { label: "Memory Used", get: (_o, j) => aa.gib(j.memoryUsedMiB) },
+  ],
+  "vm-class": [
+    { label: "Name", get: (o) => o.name },
+    { label: "CPU", get: (_o, j) => (j.cpuCount !== undefined ? `${str(j.cpuCount)} vCPU` : "") },
+    { label: "Memory", get: (_o, j) => aa.gib(j.memoryMiB) },
+    { label: "Reservation", get: (_o, j) => (j.reserved ? "Guaranteed" : "Best effort") },
+    { label: "Region", get: (_o, j) => str((j.region as J | undefined)?.name) },
+  ],
+  "storage-class": [
+    { label: "Name", get: (o) => o.name },
+    { label: "Region", get: (_o, j) => str((j.region as J | undefined)?.name) },
+    { label: "Zones", get: (_o, j) => aa.names(j.zones) },
+    { label: "Capacity", get: (_o, j) => aa.gib(j.storageCapacityMiB) },
+    { label: "Consumed", get: (_o, j) => aa.gib(j.storageConsumedMiB) },
+  ],
+  "content-library": [
+    { label: "Name", get: (o) => o.name },
+    { label: "Type", get: (_o, j) => str(j.libraryType) },
+    { label: "Storage Classes", get: (_o, j) => aa.names(j.storageClasses) },
+    { label: "Subscribed", get: (_o, j) => yn(j.isSubscribed) },
+    { label: "Status", get: (_o, j) => str(j.status), render: (_o, j) => statusChip(str(j.status)) },
+  ],
+  "content-library-item": [
+    { label: "Name", get: (o) => o.name },
+    { label: "Type", get: (_o, j) => str(j.itemType) },
+    { label: "Content Library", get: (_o, j) => str((j.contentLibrary as J | undefined)?.name) },
+    { label: "Size", get: (_o, j) => (j.sizeBytes ? `${Math.round((Number(j.sizeBytes) / 1073741824) * 10) / 10} GB` : "") },
+    { label: "Image ID", get: (_o, j) => str(j.imageIdentifier) },
+    { label: "Status", get: (_o, j) => str(j.status), render: (_o, j) => statusChip(str(j.status)) },
+  ],
+  namespace: cciCols("namespace", "Configuration"),
+  "namespace-class": [
+    { label: "Name", get: (o) => o.name },
+    { label: "Description", get: (_o, j) => str(specOf(j).description ?? j.description) },
+    { label: "Created", get: cciCreated },
+  ],
+  vpc: cciCols("vpc", "Private IPs"),
+  "connectivity-profile": cciCols("connectivity-profile", "Configuration"),
+  "transit-gateway": cciCols("transit-gateway", "Transit Subnets"),
+  "ip-block": cciCols("ip-block", "CIDR"),
+  "ip-quota": cciCols("ip-quota", "Configuration"),
+  subnet: cciCols("subnet", "Addresses"),
+  "subnet-set": cciCols("subnet-set", "Addresses"),
+  "nat-rule": cciCols("nat-rule", "Rule"),
+  "static-route": cciCols("static-route", "Route"),
+  "gateway-connection": cciCols("gateway-connection", "Configuration"),
+  "vpc-service-profile": cciCols("vpc-service-profile", "Configuration"),
+  "network-limit": cciCols("network-limit", "Limits"),
+  "firewall-policy": cciCols("firewall-policy", "Rules"),
+  "gateway-firewall-policy": cciCols("gateway-firewall-policy", "Rules"),
+  "security-profile": cciCols("security-profile", "Configuration"),
+  "security-group": cciCols("security-group", "Members"),
+  "k8s-policy": cciCols("k8s-policy", "Configuration"),
+  "project-role": cciCols("project-role", "Configuration"),
+  "project-role-binding": cciCols("project-role-binding", "Binding"),
+  user: [
+    { label: "User Name", get: (o) => o.name },
+    { label: "Full Name", get: (_o, j) => str(j.fullName) },
+    { label: "Roles", get: (_o, j) => aa.names(j.roleEntityRefs) },
+    { label: "Provider", get: (_o, j) => str(j.providerType) },
+    { label: "Enabled", get: (_o, j) => yn(j.enabled) },
+  ],
+  group: [
+    { label: "Name", get: (o) => o.name },
+    { label: "Provider", get: (_o, j) => str(j.providerType) },
+    { label: "Description", get: (_o, j) => str(j.description) },
+  ],
+  role: [
+    { label: "Name", get: (o) => o.name },
+    { label: "Description", get: (_o, j) => str(j.description) },
+    { label: "Read Only", get: (_o, j) => yn(j.readOnly) },
+  ],
+  "service-account": [
+    { label: "Name", get: (o) => o.name },
+    { label: "Role", get: (_o, j) => str((j.role as J | undefined)?.name) },
+    { label: "Status", get: (_o, j) => str(j.status), render: (_o, j) => statusChip(str(j.status)) },
+    { label: "Software ID", get: (_o, j) => str(j.softwareId) },
+  ],
+};
+
 const COLS: Partial<Record<Kind, Col[]>> = {
+  ...AA_COLS,
   "cloud-account": [
     { label: "Name", get: (o) => o.name },
     { label: "Type", get: (_o, j) => ACCOUNT_TYPES[str(j.cloudAccountType)] ?? str(j.cloudAccountType) },
@@ -503,12 +618,13 @@ export function ListPage({ page, ledger, onNav }: { page: PageId; ledger: Ledger
 
 function ListPageInner({ page, ledger, onNav }: { page: PageId; ledger: Ledger; onNav: (k: string) => void }) {
   const { item } = pageInfo(page);
+  if (page === "aa-blueprints") return <ObjectList key={page} kind="template" title="Blueprints" ledger={ledger} onNav={onNav} />;
   if (page === "image-mappings") return <MappingList kind="image-profile" title="Image Mappings" ledger={ledger} onNav={onNav} />;
   if (page === "flavor-mappings") return <MappingList kind="flavor-profile" title="Flavor Mappings" ledger={ledger} onNav={onNav} />;
   if (page === "event-topics") return <EventTopics ledger={ledger} onNav={onNav} />;
   if (page === "workflows" || page === "orch-workflows") return <VroWorkflows ledger={ledger} onNav={onNav} title="Workflows" />;
   if (!item.kind) return null;
-  return <ObjectList key={page} kind={item.kind} title={item.label === "Definitions" ? "Policy Definitions" : item.label} ledger={ledger} onNav={onNav} />;
+  return <ObjectList key={page} kind={item.kind} title={item.label === "Definitions" ? "Policy Definitions" : item.label === "IP Management" ? "IP Address Blocks" : item.label} ledger={ledger} onNav={onNav} />;
 }
 
 /** Counts for the left nav badges. */

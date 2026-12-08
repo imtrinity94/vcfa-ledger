@@ -1,0 +1,130 @@
+/**
+ * Helpers for All Apps organization objects (collector 2026.5.0+).
+ * Two shapes come in: tenant API objects (/cloudapi: flat JSON with id / name) and
+ * Cloud Consumption Interface objects (Kubernetes style: kind, metadata, spec, status).
+ */
+
+type J = Record<string, unknown>;
+
+const str = (v: unknown) => (v === undefined || v === null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v));
+
+export const isK8s = (j: J | null | undefined): j is J => !!j && typeof j.metadata === "object" && j.metadata !== null && ("spec" in j || "kind" in j);
+export const specOf = (j: J | null | undefined): J => (isK8s(j) && typeof j.spec === "object" && j.spec ? (j.spec as J) : {});
+export const metaOf = (j: J | null | undefined): J => (isK8s(j) ? (j.metadata as J) : {});
+
+/** "Realized" / "Ready" condition, or the first one. */
+export function conditionStatus(j: J | null | undefined): string {
+  const conds = (((j?.status as J | undefined)?.conditions as J[] | undefined) ?? []).filter(Boolean);
+  if (!conds.length) return typeof (j?.status) === "string" ? str(j?.status) : "";
+  const c = conds.find((x) => /realized|ready/i.test(str(x.type))) ?? conds[0];
+  const ok = str(c.status).toLowerCase() === "true";
+  return `${str(c.type)}${ok ? "" : `: ${str(c.status)}`}`;
+}
+export const conditions = (j: J | null | undefined): J[] => (((j?.status as J | undefined)?.conditions as J[] | undefined) ?? []).filter(Boolean);
+
+const label = (k: string) =>
+  k
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/^./, (c) => c.toUpperCase())
+    .replace(/\bIp\b/g, "IP")
+    .replace(/\bIps\b/g, "IPs")
+    .replace(/\bVpc\b/g, "VPC")
+    .replace(/\bTgw\b/g, "TGW")
+    .replace(/\bVm\b/g, "VM")
+    .replace(/\bMi B\b/g, "MiB")
+    .replace(/\bM Hz\b/g, "MHz")
+    .replace(/\bCidr(s?)\b/g, "CIDR$1")
+    .replace(/\bNat\b/g, "NAT")
+    .replace(/\bSnat\b/g, "SNAT")
+    .replace(/\bLb\b/g, "LB")
+    .replace(/\bUri\b/g, "URI")
+    .replace(/\bUrn\b/g, "URN");
+
+const SKIP = new Set(["managedFields", "resourceVersion", "generation", "selfLink", "ownerReferences", "finalizers", "uid", "creationTimestamp", "annotations"]);
+
+/**
+ * Nested object as readable key / value rows: "Class Config Overrides › Zones › mgmt-zone-01 › CPU Limit".
+ * Arrays of plain values are joined; arrays of objects use each item's name (or its position).
+ */
+export function flatten(obj: unknown, prefix = "", depth = 0, out: [string, string][] = []): [string, string][] {
+  if (obj === null || obj === undefined || depth > 6) return out;
+  if (typeof obj !== "object") {
+    if (str(obj) !== "") out.push([prefix || "Value", str(obj)]);
+    return out;
+  }
+  if (Array.isArray(obj)) {
+    if (!obj.length) return out;
+    if (obj.every((x) => x === null || typeof x !== "object")) {
+      out.push([prefix || "Values", obj.map(str).join(", ")]);
+      return out;
+    }
+    obj.forEach((x, i) => {
+      const n = x && typeof x === "object" ? str((x as J).name ?? (x as J).key ?? (x as J).id) : "";
+      flatten(x, `${prefix}${prefix ? " › " : ""}${n || `#${i + 1}`}`, depth + 1, out);
+    });
+    return out;
+  }
+  for (const [k, v] of Object.entries(obj as J)) {
+    if (SKIP.has(k)) continue;
+    if (v === null || v === "" || (Array.isArray(v) && !v.length) || (typeof v === "object" && !Array.isArray(v) && !Object.keys(v as J).length)) continue;
+    // a reference like { name, id }: show the name
+    if (v && typeof v === "object" && !Array.isArray(v) && "name" in (v as J) && Object.keys(v as J).every((x) => x === "name" || x === "id")) {
+      out.push([`${prefix}${prefix ? " › " : ""}${label(k)}`, str((v as J).name) || str((v as J).id)]);
+      continue;
+    }
+    flatten(v, `${prefix}${prefix ? " › " : ""}${label(k)}`, depth + 1, out);
+  }
+  return out;
+}
+
+/** Rows for an object's details: the spec of a CCI object, everything but id / name for a tenant API object. */
+export function detailRows(j: J | null | undefined): [string, string][] {
+  if (!j) return [];
+  if (isK8s(j)) {
+    const md = metaOf(j);
+    const head: [string, string][] = [];
+    if (md.namespace) head.push(["Project", str(md.namespace)]);
+    if (j.kind) head.push(["Kind", `${str(j.kind)}${j.apiVersion ? ` (${str(j.apiVersion)})` : ""}`]);
+    const labels = md.labels && typeof md.labels === "object" ? Object.entries(md.labels as J).map(([k, v]) => `${k}=${str(v)}`) : [];
+    if (labels.length) head.push(["Labels", labels.join(", ")]);
+    if (md.creationTimestamp) head.push(["Created", str(md.creationTimestamp)]);
+    return [...head, ...flatten(specOf(j))];
+  }
+  const rest: J = {};
+  for (const [k, v] of Object.entries(j)) if (k !== "id" && k !== "name" && k !== "description" && v !== "******") rest[k] = v;
+  return flatten(rest);
+}
+
+const gib = (mib: unknown) => (mib === undefined || mib === null || mib === "" || Number(mib) < 0 ? "" : `${Math.round((Number(mib) / 1024) * 10) / 10} GiB`);
+const ghz = (mhz: unknown) => (mhz === undefined || mhz === null || mhz === "" || Number(mhz) < 0 ? "" : `${Math.round((Number(mhz) / 1000) * 10) / 10} GHz`);
+const names = (v: unknown) => ((Array.isArray(v) ? v : []) as J[]).map((x) => (x && typeof x === "object" ? str(x.name ?? x.id) : str(x))).filter(Boolean).join(", ");
+const join = (v: unknown) => (Array.isArray(v) ? v.map(str).join(", ") : str(v));
+
+/** One-line summary of a CCI object's spec, per kind. */
+export function cciSummary(kind: string, j: J): string {
+  const sp = specOf(j);
+  switch (kind) {
+    case "namespace":
+      return [sp.className && `Class ${str(sp.className)}`, sp.vpcName && `VPC ${str(sp.vpcName)}`, names((sp.classConfigOverrides as J | undefined)?.zones) && `Zones ${names((sp.classConfigOverrides as J).zones)}`].filter(Boolean).join(" · ");
+    case "vpc":
+      return [join(sp.privateIPs), sp.vpcConnectivityProfileName ?? sp.connectivityProfileName].filter(Boolean).map(str).join(" · ");
+    case "connectivity-profile":
+      return [sp.transitGatewayName && `TGW ${str(sp.transitGatewayName)}`, join(sp.externalIPBlockNames) && `External ${join(sp.externalIPBlockNames)}`, (sp.serviceGateway as J | undefined)?.enable ? "Service gateway" : ""].filter(Boolean).join(" · ");
+    case "transit-gateway":
+      return [join(sp.transitSubnets), sp.isDefault ? "default" : ""].filter(Boolean).join(" · ");
+    case "ip-block":
+      return [join(sp.cidrs ?? sp.cidr), str(sp.visibility), (j.status as J | undefined)?.usagePercentage !== undefined ? `${str((j.status as J).usagePercentage)}% used` : ""].filter(Boolean).join(" · ");
+    case "subnet":
+    case "subnet-set":
+      return [join(sp.ipAddresses), str(sp.accessMode), sp.ipv4SubnetSize ? `/${str(sp.ipv4SubnetSize)}` : ""].filter(Boolean).join(" · ");
+    case "firewall-policy":
+    case "gateway-firewall-policy":
+      return `${((sp.rules as unknown[] | undefined) ?? []).length} rule(s)`;
+    default: {
+      const prims = Object.entries(sp).filter(([, v]) => v !== null && v !== "" && typeof v !== "object").slice(0, 3);
+      return prims.map(([k, v]) => `${label(k)}: ${str(v)}`).join(" · ");
+    }
+  }
+}
+
+export const aa = { str, gib, ghz, names, join, label };

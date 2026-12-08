@@ -7,6 +7,7 @@ import { ItemIcon } from "./vcfa/Catalog";
 import { RequestForm } from "./vcfa/RequestForm";
 import { InfraView } from "./vcfa/Infra";
 import { WorkflowView } from "./vcfa/Workflow";
+import { conditions, detailRows, isK8s } from "../lib/allapps";
 import { component, kindLabel, langFor, policyTypeLabel, readJson, relLabel, shortId, vroStatus, type Ledger, type LedgerObject, type Ref } from "../lib/ledger";
 
 type J = Record<string, unknown>;
@@ -438,6 +439,46 @@ function PropertyGroupView({ o, l }: { o: LedgerObject; l: Ledger }) {
   );
 }
 
+/** All Apps objects: the spec (CCI) or the tenant API fields as readable rows, plus status conditions. */
+function AllAppsView({ main }: { main: J | null }) {
+  const rows = detailRows(main);
+  const conds = conditions(main);
+  return (
+    <>
+      <Card title={isK8s(main) ? "Specification" : "Details"}>
+        {rows.length ? (
+          <dl className="kv">
+            {rows.map(([k, v], i) => (
+              <Frag key={`${k}-${i}`}>
+                <dt>{k}</dt>
+                <dd className={/(^|› )(Id|URN|UID)$|urn:/.test(k + v) ? "mono small" : undefined}>{v}</dd>
+              </Frag>
+            ))}
+          </dl>
+        ) : (
+          <p className="muted">No settings beyond the name.</p>
+        )}
+      </Card>
+      {conds.length > 0 && (
+        <Card title="Status">
+          <dl className="kv">
+            {conds.map((c, i) => (
+              <Frag key={i}>
+                <dt>{s(c.type)}</dt>
+                <dd>
+                  {s(c.status)}
+                  {c.reason ? ` · ${s(c.reason)}` : ""}
+                  {c.message ? <span className="muted small"> {s(c.message)}</span> : null}
+                </dd>
+              </Frag>
+            ))}
+          </dl>
+        </Card>
+      )}
+    </>
+  );
+}
+
 function safe(v: string) {
   return v.replace(/[\\/:*?"<>|]/g, "_");
 }
@@ -486,11 +527,7 @@ export function ObjectView({ o, ledger, onNav }: { o: LedgerObject; ledger: Ledg
       );
       break;
     default:
-      body = (
-        <Card title="Details">
-          <Props obj={main} skip={["orgId"]} />
-        </Card>
-      );
+      body = <AllAppsView main={main} />;
   }
   const desc = s(main?.description);
   return (

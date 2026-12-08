@@ -1,6 +1,6 @@
 import type { Kind } from "./ledger";
 
-export type SectionId = "home" | "consume" | "design" | "infrastructure" | "content" | "extensibility" | "orchestrator";
+export type SectionId = "home" | "consume" | "design" | "infrastructure" | "content" | "extensibility" | "orchestrator" | "build-deploy" | "manage-govern" | "administer";
 
 export type PageId =
   | "catalog"
@@ -22,7 +22,44 @@ export type PageId =
   | "image-mappings"
   | "network-profiles"
   | "storage-profiles"
-  | "tags";
+  | "tags"
+  // All Apps
+  | "aa-catalog"
+  | "aa-blueprints"
+  | "aa-property-groups"
+  | "aa-vm-images"
+  | "aa-content-libraries"
+  | "aa-vm-classes"
+  | "aa-storage-classes"
+  | "aa-projects"
+  | "aa-policies"
+  | "aa-k8s-policies"
+  | "aa-regions"
+  | "aa-zones"
+  | "aa-namespaces"
+  | "aa-namespace-classes"
+  | "aa-subnets"
+  | "aa-subnet-sets"
+  | "aa-vpcs"
+  | "aa-connectivity-profiles"
+  | "aa-service-profiles"
+  | "aa-transit-gateways"
+  | "aa-gateway-connections"
+  | "aa-static-routes"
+  | "aa-nat-rules"
+  | "aa-ip-blocks"
+  | "aa-ip-quotas"
+  | "aa-limits"
+  | "aa-dfw"
+  | "aa-gfw"
+  | "aa-security-profiles"
+  | "aa-security-groups"
+  | "aa-users"
+  | "aa-groups"
+  | "aa-roles"
+  | "aa-service-accounts"
+  | "aa-project-roles"
+  | "aa-project-role-bindings";
 
 export interface NavItem {
   page: PageId;
@@ -56,11 +93,19 @@ const I = {
   topic: "M12 12h0M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8",
   workflow: "M3 3h6v5H3zM15 16h6v5h-6zM6 8v5h12v3",
   connections: "M8 12h8M5 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM19 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+  region: "M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
+  namespace: "M4 4h16v16H4zM4 9h16M9 9v11",
+  nsclass: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  project: "M3 7h7l2 2h9v11H3zM3 7V5h6l2 2",
+  network: "M12 3v6M5 21v-4h14v4M12 9a3 3 0 1 0 0 .01M12 12v5M5 17h14",
+  firewall: "M3 6h18v12H3zM3 10h18M3 14h18M9 6v4M15 10v4M9 14v4",
+  access: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
+  services: "M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4",
   configure: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1",
 };
 
 /** Top tabs and their left navigation, modelled on the VCF Automation VM Apps UI. */
-export const SECTIONS: Section[] = [
+const VM_SECTIONS: Section[] = [
   { id: "home", label: "Home", nav: [] },
   { id: "consume", label: "Consume", nav: [{ label: "Catalog", icon: I.catalog, items: [{ page: "catalog", label: "Catalog", kind: "catalog-item" }] }] },
   {
@@ -120,13 +165,142 @@ export const SECTIONS: Section[] = [
   { id: "orchestrator", label: "Orchestrator", nav: [{ label: "Workflows", icon: I.workflow, items: [{ page: "orch-workflows", label: "Workflows", kind: "vro-workflow" }] }] },
 ];
 
-export const sectionOf = (id: SectionId) => SECTIONS.find((s) => s.id === id)!;
+/**
+ * Top tabs and their left navigation for an All Apps organization, modelled on its portal
+ * (Overview, Build & Deploy, Manage & Govern, Administer). Only configuration is shown: deployed
+ * instances and per-namespace runtime objects are not part of a package.
+ */
+const AA_SECTIONS: Section[] = [
+  { id: "home", label: "Overview", nav: [] },
+  {
+    id: "build-deploy",
+    label: "Build & Deploy",
+    nav: [
+      { label: "Catalog", icon: I.catalog, items: [{ page: "aa-catalog", label: "Catalog", kind: "catalog-item" }] },
+      {
+        label: "Content Hub",
+        icon: I.library,
+        items: [
+          { page: "aa-blueprints", label: "Blueprint Design", kind: "template" },
+          { page: "aa-property-groups", label: "Property Groups", kind: "property-group" },
+          { page: "aa-vm-images", label: "VM Images", kind: "content-library-item" },
+          { page: "aa-content-libraries", label: "Content Libraries", kind: "content-library" },
+        ],
+      },
+      {
+        label: "Services",
+        icon: I.services,
+        items: [
+          { page: "aa-vm-classes", label: "VM Classes", kind: "vm-class" },
+          { page: "aa-storage-classes", label: "Storage Classes", kind: "storage-class" },
+        ],
+      },
+    ],
+  },
+  {
+    id: "manage-govern",
+    label: "Manage & Govern",
+    nav: [
+      { label: "Projects", icon: I.project, items: [{ page: "aa-projects", label: "Projects", kind: "project" }] },
+      {
+        label: "Policies",
+        icon: I.policy,
+        items: [
+          { page: "aa-policies", label: "Definitions", kind: "policy" },
+          { page: "aa-k8s-policies", label: "Kubernetes Policies", kind: "k8s-policy" },
+        ],
+      },
+      {
+        label: "Regions",
+        icon: I.region,
+        items: [
+          { page: "aa-regions", label: "Regions", kind: "region" },
+          { page: "aa-zones", label: "Zones", kind: "zone" },
+        ],
+      },
+      { label: "Namespaces", icon: I.namespace, items: [{ page: "aa-namespaces", label: "Namespaces", kind: "namespace" }] },
+      { label: "Namespace Class", icon: I.nsclass, items: [{ page: "aa-namespace-classes", label: "Namespace Class", kind: "namespace-class" }] },
+      {
+        label: "Networking",
+        icon: I.network,
+        items: [
+          { page: "aa-subnets", label: "Subnets", kind: "subnet" },
+          { page: "aa-subnet-sets", label: "Subnet Sets", kind: "subnet-set" },
+          { page: "aa-vpcs", label: "Virtual Private Clouds", kind: "vpc" },
+          { page: "aa-connectivity-profiles", label: "Connectivity Profiles", kind: "connectivity-profile" },
+          { page: "aa-service-profiles", label: "VPC Service Profiles", kind: "vpc-service-profile" },
+          { page: "aa-transit-gateways", label: "Transit Gateways", kind: "transit-gateway" },
+          { page: "aa-gateway-connections", label: "Gateway Connections", kind: "gateway-connection" },
+          { page: "aa-static-routes", label: "Static Routes", kind: "static-route" },
+          { page: "aa-nat-rules", label: "NAT Rules", kind: "nat-rule" },
+          { page: "aa-ip-blocks", label: "IP Management", kind: "ip-block" },
+          { page: "aa-ip-quotas", label: "IP Quotas", kind: "ip-quota" },
+          { page: "aa-limits", label: "Limits", kind: "network-limit" },
+        ],
+      },
+      {
+        label: "Firewall",
+        icon: I.firewall,
+        items: [
+          { page: "aa-dfw", label: "Distributed Firewall", kind: "firewall-policy" },
+          { page: "aa-gfw", label: "Gateway Firewall", kind: "gateway-firewall-policy" },
+          { page: "aa-security-profiles", label: "Security Profiles", kind: "security-profile" },
+          { page: "aa-security-groups", label: "Groups", kind: "security-group" },
+        ],
+      },
+    ],
+  },
+  {
+    id: "administer",
+    label: "Administer",
+    nav: [
+      {
+        label: "Access Control",
+        icon: I.access,
+        items: [
+          { page: "aa-users", label: "Users", kind: "user" },
+          { page: "aa-groups", label: "Groups", kind: "group" },
+          { page: "aa-roles", label: "Roles", kind: "role" },
+          { page: "aa-service-accounts", label: "Service Accounts", kind: "service-account" },
+          { page: "aa-project-roles", label: "Project Roles", kind: "project-role" },
+          { page: "aa-project-role-bindings", label: "Project Role Bindings", kind: "project-role-binding" },
+        ],
+      },
+    ],
+  },
+];
+
+/** Pages that stay in the left navigation even when the package has nothing for them (All Apps hides empty extras). */
+const AA_ALWAYS = new Set<PageId>(["aa-catalog", "aa-blueprints", "aa-property-groups", "aa-vm-images", "aa-content-libraries", "aa-vm-classes", "aa-storage-classes", "aa-projects", "aa-policies", "aa-regions", "aa-zones", "aa-namespaces", "aa-namespace-classes", "aa-subnets", "aa-vpcs", "aa-transit-gateways", "aa-ip-blocks", "aa-dfw", "aa-gfw", "aa-security-profiles", "aa-security-groups", "aa-users", "aa-groups", "aa-roles", "aa-service-accounts"]);
+
+let ACTIVE: Section[] = VM_SECTIONS;
+let ALL_APPS = false;
+
+/** Pick the tab layout for a package: All Apps organizations get their own portal layout. */
+export function setLayoutFor(orgType: string | undefined) {
+  ALL_APPS = /all\s*apps/i.test(orgType ?? "");
+  ACTIVE = ALL_APPS ? AA_SECTIONS : VM_SECTIONS;
+}
+export const isAllAppsLayout = () => ALL_APPS;
+/** The tabs of the package that is open (VM Apps layout when none is). */
+export const getSections = () => ACTIVE;
+
+/** All Apps: drop nav entries for object types this package has none of (except the portal's main pages). */
+export function visibleSections(count: (p: PageId) => number | undefined): Section[] {
+  if (!ALL_APPS) return ACTIVE;
+  return ACTIVE.map((sec) => ({
+    ...sec,
+    nav: sec.nav.map((g) => ({ ...g, items: g.items.filter((it) => AA_ALWAYS.has(it.page) || (count(it.page) ?? 0) > 0) })).filter((g) => g.items.length > 0),
+  }));
+}
+
+export const sectionOf = (id: SectionId) => ACTIVE.find((s) => s.id === id) ?? ACTIVE[0];
 
 /** A nav group with a single item renders as a plain link; with several, as a collapsible group. */
 export const isGroup = (g: NavGroup) => g.items.length > 1 || g.items[0].label !== g.label;
 
 export function pageInfo(page: PageId): { section: Section; item: NavItem } {
-  for (const s of SECTIONS) for (const g of s.nav) for (const it of g.items) if (it.page === page) return { section: s, item: it };
+  for (const s of ACTIVE) for (const g of s.nav) for (const it of g.items) if (it.page === page) return { section: s, item: it };
   throw new Error(`unknown page ${page}`);
 }
 
@@ -139,10 +313,10 @@ export function pageForKind(kind: Kind, current?: SectionId): PageId {
     const p = pick(sectionOf(current));
     if (p) return p;
   }
-  for (const s of SECTIONS) {
+  for (const s of ACTIVE) {
     if (s.id === "consume") continue;
     const p = pick(s);
     if (p) return p;
   }
-  return "catalog";
+  return ALL_APPS ? "aa-catalog" : "catalog";
 }

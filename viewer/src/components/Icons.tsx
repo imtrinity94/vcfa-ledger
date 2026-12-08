@@ -2,7 +2,7 @@ import type { Kind } from "../lib/ledger";
 
 type IconKind = Kind | "vro-workflow" | "topic";
 
-const paths: Record<IconKind, string> = {
+const paths: Partial<Record<IconKind, string>> = {
   // blueprint sheet with a node graph
   template: "M5 3h14v18H5zM9 8h2v2H9zM13 13h2v2h-2zM10 10l4 3",
   // shop tag
@@ -37,6 +37,30 @@ const paths: Record<IconKind, string> = {
   tag: "M3 12V4h8l10 10-8 8zM7.5 7.5h0",
   // flow chart (vRO)
   "vro-workflow": "M3 3h6v5H3zM15 16h6v5h-6zM6 8v5h12v3",
+  // All Apps
+  project: "M3 7h7l2 2h9v11H3zM3 7V5h6l2 2",
+  region: "M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
+  zone: "M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2zM9 4v14M15 6v14",
+  namespace: "M4 4h16v16H4zM4 9h16M9 9v11",
+  "namespace-class": "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  "vm-class": "M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4",
+  "storage-class": "M5 6c0-1.7 3.1-3 7-3s7 1.3 7 3-3.1 3-7 3-7-1.3-7-3zM5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6",
+  "content-library": "M4 4h5v16H4zM11 4h3v16h-3zM16 5l4 1-3 14-4-1z",
+  "content-library-item": "M4 5h16v14H4zM8 10a1.5 1.5 0 1 0 0-.01M20 16l-5-5-8 8",
+  vpc: "M7 18h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.1 9.2 4.5 4.5 0 0 0 7 18zM10 14h4",
+  "connectivity-profile": "M8 12h8M5 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM19 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+  "transit-gateway": "M3 12h18M12 3v18M7 7l10 10M17 7 7 17",
+  "ip-block": "M4 6h16M4 12h16M4 18h10",
+  subnet: "M12 3v6M5 21v-4h14v4M12 9a3 3 0 1 0 0 .01M12 12v5",
+  "firewall-policy": "M3 6h18v12H3zM3 10h18M3 14h18M9 6v4M15 10v4M9 14v4",
+  "gateway-firewall-policy": "M3 6h18v12H3zM3 10h18M3 14h18M9 6v4M15 10v4M9 14v4",
+  "security-profile": "M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z",
+  "security-group": "M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 20a6 6 0 0 1 12 0M10 20a6 6 0 0 1 12 0",
+  "k8s-policy": "M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6zM9 12l2 2 4-4",
+  user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
+  group: "M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 20a6 6 0 0 1 12 0M10 20a6 6 0 0 1 12 0",
+  role: "M5 4h14v16H5zM9 9h6M9 13h6M9 17h3",
+  "service-account": "M7 18h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.1 9.2 4.5 4.5 0 0 0 7 18zM12 11v4",
   // broadcast
   topic: "M12 12h0M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8",
 };

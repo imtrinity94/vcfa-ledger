@@ -2,6 +2,14 @@
 
 Year-based versions (YEAR.MINOR.PATCH), single source in `package.json`.
 
+## 2026.12.0 - 2026-12-08
+
+- **All Apps organizations.** A package from an All Apps org (collector 2026.5.0+) opens in the All Apps portal layout: Overview, Build & Deploy (Catalog; Content Hub: Blueprint Design, Property Groups, VM Images, Content Libraries; Services: VM Classes, Storage Classes), Manage & Govern (Projects, Policies, Regions and Zones, Namespaces, Namespace Class, Networking, Firewall) and Administer (Access Control: users, groups, roles, service accounts, project roles). VM Apps packages keep their layout
+- List pages with the portal's columns (namespace class / VPC / zones of a namespace, VM class CPU and memory, zone and storage capacity, IP block CIDR and usage, user roles...), and object pages showing the specification as readable rows plus status conditions
+- Solution diagrams and references for namespace → VPC / namespace class / region / project, VPC → connectivity profile → transit gateway, image → content library, template → VM class / storage class / image
+- Overview tiles follow the organization type; nav entries the package has nothing for are hidden (All Apps)
+- Exported documentation (HTML, Word, Markdown) follows the All Apps tabs and includes the specification of each object
+
 ## 2026.11.2 - 2026-12-08
 
 - Overview: the heading names the organization type from the package (VM Apps or All Apps) instead of always "VM Apps". All Apps packages from collector 2026.5.0 open with their design content; pages for regions, namespaces, networking and access come next
