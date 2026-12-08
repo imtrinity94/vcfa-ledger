@@ -46,6 +46,7 @@ export type Kind =
   | "security-group"
   | "security-profile-attachment"
   | "vpc-security-group"
+  | "vpc-ip-allocation"
   | "k8s-policy"
   | "user"
   | "group"
@@ -102,6 +103,7 @@ export const KINDS: { kind: Kind; label: string; single: string }[] = [
   { kind: "security-group", label: "Groups", single: "Group" },
   { kind: "security-profile-attachment", label: "Security Profile Attachments", single: "Security Profile Attachment" },
   { kind: "vpc-security-group", label: "VPC Groups", single: "VPC Group" },
+  { kind: "vpc-ip-allocation", label: "VPC IP Allocations", single: "VPC IP Allocation" },
   { kind: "k8s-policy", label: "Kubernetes Policies", single: "Kubernetes Policy" },
   { kind: "user", label: "Users", single: "User" },
   { kind: "group", label: "User Groups", single: "User Group" },

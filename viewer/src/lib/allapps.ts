@@ -40,7 +40,7 @@ const label = (k: string) =>
     .replace(/\bUri\b/g, "URI")
     .replace(/\bUrn\b/g, "URN");
 
-const SKIP = new Set(["managedFields", "resourceVersion", "generation", "selfLink", "ownerReferences", "finalizers", "uid", "creationTimestamp", "annotations"]);
+const SKIP = new Set(["link", "otherAttributes", "vCloudExtension", "managedFields", "resourceVersion", "generation", "selfLink", "ownerReferences", "finalizers", "uid", "creationTimestamp", "annotations"]);
 
 /**
  * Nested object as readable key / value rows: "Class Config Overrides › Zones › mgmt-zone-01 › CPU Limit".
@@ -128,3 +128,73 @@ export function cciSummary(kind: string, j: J): string {
 }
 
 export const aa = { str, gib, ghz, names, join, label };
+
+// ---- Utilization at export time (collector -IncludeUtilization, utilization.json)
+
+export interface UtilRow {
+  name: string;
+  id?: string;
+  parent?: string;
+  /** GHz */
+  cpu?: number;
+  /** GB */
+  memory?: number;
+  /** GB */
+  storage?: number;
+  /** month-to-date price */
+  cost?: number;
+  currency?: string;
+}
+export interface Utilization {
+  capturedAt?: string;
+  org?: UtilRow;
+  projects: UtilRow[];
+  namespaces: UtilRow[];
+}
+
+/** One scope of a UtilizationMetricsRequest answer: cpuStats / memoryStats / storageStats / mtdPriceStats merged by resource. */
+function scopeRows(stats: unknown): UtilRow[] {
+  if (!stats || typeof stats !== "object") return [];
+  const rows = new Map<string, UtilRow>();
+  const add = (list: unknown, set: (r: UtilRow, v: J) => void) => {
+    for (const v of (Array.isArray(list) ? list : []) as J[]) {
+      const name = str(v.resourceName) || "(organization)";
+      const r = rows.get(name) ?? { name, id: str(v.resourceId) || undefined, parent: str(v.parentResourceName) || undefined };
+      set(r, v);
+      rows.set(name, r);
+    }
+  };
+  const s = stats as J;
+  add(s.cpuStats, (r, v) => (r.cpu = Number(v.value)));
+  add(s.memoryStats, (r, v) => (r.memory = Number(v.value)));
+  add(s.storageStats, (r, v) => (r.storage = Number(v.value)));
+  add(s.mtdPriceStats, (r, v) => {
+    r.cost = Number(v.value);
+    r.currency = str((v.metadata as J | undefined)?.currency) || undefined;
+  });
+  return [...rows.values()];
+}
+
+export function readUtilization(text: string | undefined): Utilization | null {
+  if (!text) return null;
+  let j: J;
+  try {
+    j = JSON.parse(text.replace(/^﻿/, "")) as J;
+  } catch {
+    return null;
+  }
+  const projects = scopeRows(j.Project);
+  const org = scopeRows(j.Organization)[0];
+  // the organization answer has no month-to-date price; the projects' prices add up to it
+  if (org && org.cost === undefined && projects.some((p) => p.cost !== undefined)) {
+    org.cost = projects.reduce((a, p) => a + (p.cost ?? 0), 0);
+    org.currency = projects.find((p) => p.currency)?.currency;
+  }
+  return { capturedAt: str(j.capturedAt) || undefined, org, projects, namespaces: scopeRows(j.SupervisorNamespace) };
+}
+
+const r2 = (n: number) => Math.round(n * 100) / 100;
+/** As the portal writes them: "156 MHz" / "2.4 GHz", "5.02 GB", "$0.00". */
+export const fmtCpu = (ghz?: number) => (ghz === undefined || isNaN(ghz) ? "-" : ghz < 1 ? `${Math.round(ghz * 1000)} MHz` : `${r2(ghz)} GHz`);
+export const fmtGb = (gb?: number) => (gb === undefined || isNaN(gb) ? "-" : `${r2(gb).toFixed(2)} GB`);
+export const fmtCost = (v?: number, cur?: string) => (v === undefined || isNaN(v) ? "-" : `${!cur || cur === "USD" ? "$" : cur + " "}${v.toFixed(2)}`);

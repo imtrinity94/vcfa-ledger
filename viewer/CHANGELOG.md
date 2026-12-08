@@ -2,6 +2,13 @@
 
 Year-based versions (YEAR.MINOR.PATCH), single source in `package.json`.
 
+## 2026.15.0 - 2026-12-08
+
+- All Apps, Projects page: the portal's Utilization (total CPU, memory, storage), Cost (to date this month) and Summary (projects, namespaces, policies, users) cards above the list, from `utilization.json` (collector `-IncludeUtilization`), labelled as recorded at export, not live. Project and namespace pages show their own utilization. Projects list uses the portal's columns: Name, Users and Groups, Namespaces, Description
+- Values the package does not hold (never fetched, or not returned by the API) show "Not captured" instead of a blank or a dash, so they are not read as "no value" in the real system; a dash still means the API returned an empty value
+- Columns built from real All Apps data: Security Profiles (strategy from the east-west firewall, gateway firewall from the north-south firewall), IP Quotas (single IPs, CIDR count and size from the quota), Distributed Firewall (Default chip, category, applied to, rules, priority, stateful), Groups (System chip), VPC Groups, DHCP Settings and External Connections
+- Identity provider pages drop the API's link and extension noise
+
 ## 2026.14.4 - 2026-12-08
 
 - All Apps, Firewall > Groups lists only the organization's groups, as the portal does. VPC-level groups are their own type (VPC Groups) and show on their VPC's page and diagram; packages from collector 2026.6.0-2026.8.2, which counted them as groups, are sorted the same way

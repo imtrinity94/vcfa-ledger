@@ -404,3 +404,23 @@
 .vl-toggle-dot { position: absolute; top: 3px; left: 3px; width: 10px; height: 10px; border-radius: 50%; background: #fff; }
 .vl-toggle.on .vl-toggle-track { background: var(--vx-blue, #0072a3); }
 .vl-toggle.on .vl-toggle-dot { left: 17px; }
+
+/* All Apps Projects page: Utilization / Cost / Summary cards like the portal */
+.aa-cards { display: grid; grid-template-columns: 2.2fr 1fr 2fr; gap: 20px; margin: 4px 0 12px; }
+.aa-card { background: var(--vx-panel, #fff); border: 1px solid var(--vx-grid-line, #ddd); border-radius: 4px; padding: 16px 20px 18px; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+.aa-card h3 { margin: 0 0 14px; font-size: 20px; font-weight: 400; }
+.aa-stats { display: flex; gap: 22px; flex-wrap: wrap; }
+.aa-stat { display: flex; flex-direction: column; gap: 4px; padding-left: 12px; border-left: 4px solid transparent; min-width: 90px; }
+.aa-stat b { font-size: 22px; font-weight: 400; }
+.aa-stat span { font-size: 14px; color: var(--vx-help, #565656); }
+.aa-stat.c1 { border-left-color: #0079b8; }
+.aa-stat.c2 { border-left-color: #9460b8; }
+.aa-stat.c3 { border-left-color: #00567a; }
+.aa-stat.c4 { border-left-color: #8c8c00; }
+.aa-stats.plain .aa-stat { padding-left: 0; }
+.aa-asof { margin: 0 0 16px; }
+@media (max-width: 900px) { .aa-cards { grid-template-columns: 1fr; } }
+/* value the package does not hold (never fetched / not returned), as opposed to an empty value */
+.vl-nc { color: var(--vx-help, #6a6a6a); font-style: italic; font-size: 12px; }
+.aa-stats.plain { flex-wrap: nowrap; gap: 18px; }
+.aa-stats.plain .aa-stat { min-width: 0; flex: 1; }

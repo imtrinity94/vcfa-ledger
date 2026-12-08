@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { policyTypeLabel, readJson, relLabel, vroStatus, type Ledger, type LedgerObject, type Kind } from "../../lib/ledger";
 import { itemKinds, pageInfo, type PageId } from "../../lib/sections";
 import { ItemIcon } from "./Catalog";
-import { aa, cciSummary, conditionStatus, metaOf, specOf } from "../../lib/allapps";
+import { aa, cciSummary, conditionStatus, fmtCost, fmtCpu, fmtGb, metaOf, readUtilization, specOf } from "../../lib/allapps";
 
 /**
  * VCF Automation style list pages (Clarity datagrid): one per left-nav entry.
@@ -55,6 +55,13 @@ const tagChips = (o: LedgerObject) => {
 const ACCOUNT_TYPES: Record<string, string> = { vsphere: "vCenter", nsxt: "NSX", nsxv: "NSX-V", vmc: "VMware Cloud on AWS", aws: "AWS", azure: "Azure", gcp: "GCP", vcf: "VCF" };
 
 // ---- All Apps (collector 2026.5.0+)
+/**
+ * Shown when the package does not hold a value at all (never fetched or not returned by the API),
+ * so it is not mistaken for an empty value in the real system. A dash means the API returned it empty.
+ */
+export const NC = "Not captured";
+/** value or "Not captured" when the field is absent */
+const orNC = (v: unknown, f: (v: unknown) => string = (x) => str(x)) => (v === undefined || v === null ? NC : f(v) || "-");
 /** On / Off switch drawn like the portal's (read-only). */
 const toggle = (on: boolean) => (
   <span className={`vl-toggle ${on ? "on" : ""}`} aria-label={on ? "On" : "Off"}>
@@ -62,12 +69,17 @@ const toggle = (on: boolean) => (
   </span>
 );
 const truthy = (v: unknown): boolean => v === true || (typeof v === "string" && /^(true|on|enabled?)$/i.test(v)) || (!!v && typeof v === "object" && truthy((v as J).enabled ?? (v as J).enable));
+/** north-south (gateway) firewall of a security profile */
+const gwFirewall = (j: J) => truthy(pickSpec(j, /northsouth|gateway.?firewall|firewall.?(enabled|activation|enable)/i));
 const isDefaultProfile = (j: J) => truthy(pickSpec(j, /^(is)?default$/i)) || /default/i.test(str((metaOf(j).labels as J | undefined)?.["nsx.vmware.com/default"] ?? ""));
 /** VPCs a security profile is applied to: attachments that name the profile. */
 const attachedVpcs = (profile: string, l: Ledger | null) => {
   if (!l) return 0;
   return l.objects.filter((x) => x.type === "security-profile-attachment" && JSON.stringify(readJson(l, x.path) ?? {}).includes(`"${profile}"`)).length;
 };
+
+// All Apps cells: an empty string means the package has no value for the field
+const ncCell = (v: string, aaKind = false) => (v === NC || (aaKind && v === "") ? <span className="vl-nc" title="The package holds no value for this field (not fetched or not returned)">{NC}</span> : v);
 
 /** Names of the objects that link to this one with a given relation (e.g. namespaces using a VPC). */
 const linked = (o: LedgerObject, l: Ledger | null, rel: string) =>
@@ -86,6 +98,20 @@ const vpcTransitGateway = (o: LedgerObject, j: J, l: Ledger | null): string => {
   const pick = inRegion.find((t) => t.sp.isDefault === true || t.sp.default === true) ?? (inRegion.length === 1 ? inRegion[0] : undefined);
   return pick?.x.name ?? "";
 };
+/** Default SNAT IP of a VPC from its IP address allocation (collector 2026.8.4+), when the package has one. */
+const vpcSnatIp = (o: LedgerObject, l: Ledger | null): string | undefined => {
+  if (!l) return undefined;
+  for (const x of l.objects) {
+    if (x.type !== "vpc-ip-allocation") continue;
+    const j = (readJson(l, x.path) ?? {}) as J;
+    if (str(specOf(j).vpcName ?? metaOf(j).name).replace(/[-_]default.*$/, "") !== o.name && !JSON.stringify(j).includes(`"${o.name}"`)) continue;
+    const st = (j.status ?? {}) as J;
+    const ip = st.allocationIPs ?? st.allocatedIPs ?? st.ipAddresses ?? st.cidr ?? st.cidrs ?? st.ip;
+    if (ip !== undefined) return aa.join(ip).replace(/\/32$/, "");
+  }
+  return undefined;
+};
+
 /** First value in a CCI object's status whose key matches. */
 const pickStatus = (j: J, re: RegExp): unknown => {
   const st = (j.status ?? {}) as J;
@@ -133,9 +159,9 @@ const cciCols = (kind: Kind, summary: string): Col[] => [
 const AA_COLS: Partial<Record<Kind, Col[]>> = {
   project: [
     { label: "Name", get: (o) => o.name },
+    { label: "Users and Groups", get: (_o, j) => String(["administrators", "users", "auditors", "advancedUsers", "members", "viewers"].reduce((n, k) => n + (((j[k] as unknown[] | undefined) ?? []).length), 0)) },
+    { label: "Namespaces", get: (o, _j, l) => String(l ? l.objects.filter((x) => x.type === "namespace" && (str((readJson(l, x.path) as J | null)?.metadata && metaOf(readJson(l, x.path) as J).namespace) === o.name || o.in.some((r) => r.key === x.key))).length : 0) },
     { label: "Description", get: (_o, j) => str(j.description) },
-    { label: "Administrators", get: (_o, j) => aa.names(((j.administrators as J[] | undefined) ?? []).map((x) => ({ name: x.email ?? x.name }))) },
-    { label: "Members", get: (_o, j) => String(((j.members as unknown[] | undefined) ?? []).length + ((j.viewers as unknown[] | undefined) ?? []).length + ((j.administrators as unknown[] | undefined) ?? []).length) },
   ],
   region: [
     { label: "Name", get: (o) => o.name },
@@ -190,10 +216,10 @@ const AA_COLS: Partial<Record<Kind, Col[]>> = {
   // the portal's Virtual Private Clouds > VPCs columns
   vpc: [
     { label: "Name", get: (o) => o.name },
-    { label: "Region", get: (_o, j) => str(specOf(j).regionName) },
-    { label: "Transit gateway", get: (o, j, l) => vpcTransitGateway(o, j, l ?? null) },
+    { label: "Region", get: (_o, j) => orNC(specOf(j).regionName) },
+    { label: "Transit gateway", get: (o, j, l) => vpcTransitGateway(o, j, l ?? null) || NC },
     { label: "'Private - VPC' IPv4 CIDRs", get: (_o, j) => aa.join(specOf(j).privateIPs) },
-    { label: "Default SNAT IP", get: (_o, j) => str(pickStatus(j, /snat/i)) || "-" },
+    { label: "Default SNAT IP", get: (o, j, l) => orNC(pickStatus(j, /snat/i) ?? vpcSnatIp(o, l ?? null)) },
     { label: "Namespaces", get: (o, _j, l) => linked(o, l ?? null, "uses-vpc").join(", ") || "-" },
     { label: "Status", get: (_o, j) => conditionStatus(j), render: (_o, j) => statusChip(conditionStatus(j)) },
   ],
@@ -203,22 +229,51 @@ const AA_COLS: Partial<Record<Kind, Col[]>> = {
   // the portal's IP Management > IP Quotas columns; the CCI Limit spec is read by field name pattern
   "ip-quota": [
     { label: "Name", get: (o) => o.name },
-    { label: "Region", get: (_o, j) => str(specOf(j).regionName ?? pickSpec(j, /^region/i)) },
-    { label: "Visibility", get: (_o, j) => str(pickSpec(j, /visibility/i)) },
-    { label: "IP blocks", get: (_o, j) => aa.join(pickSpec(j, /ip.?blocks?(names?|refs?)?$/i)) || aa.names(pickSpec(j, /ip.?blocks?/i)) },
-    { label: "Number of single IPs", get: (_o, j) => str(pickSpec(j, /single.?ips?|ipaddresses|ipcount/i)) },
-    { label: "Number of CIDRs", get: (_o, j) => str(pickSpec(j, /cidrs?(count)?$|numberofcidrs|subnetcount/i)) },
-    { label: "Max size of subnet", get: (_o, j) => { const v = str(pickSpec(j, /max.*(subnet|cidr|prefix)|prefixlength|subnetsize/i)); return v && /^\d+$/.test(v) ? `/${v}` : v; } },
-    { label: "Associated with", get: (_o, j) => aa.join(pickSpec(j, /associat|appliedto|targets?/i)) || "--" },
+    { label: "Region", get: (_o, j) => orNC(specOf(j).regionName ?? pickSpec(j, /^region/i)) },
+    { label: "Visibility", get: (_o, j) => orNC(pickSpec(j, /visibility/i)) },
+    { label: "IP blocks", get: (_o, j) => orNC(pickSpec(j, /ip.?blocks?(names?|refs?)?$/i), (v) => aa.join(v)) },
+    { label: "Number of single IPs", get: (_o, j) => orNC(pickSpec(j, /single.?ip/i)) },
+    { label: "Number of CIDRs", get: (_o, j) => orNC(((pickSpec(j, /^otherCIDRs$/i) ?? {}) as J).totalCount ?? pickSpec(j, /numberofcidrs|cidrcount/i)) },
+    { label: "Max size of subnet", get: (_o, j) => orNC(((pickSpec(j, /^otherCIDRs$/i) ?? {}) as J).mask ?? pickSpec(j, /max.*(subnet|cidr|prefix)|prefixlength/i), (v) => (/^\d+$/.test(str(v)) ? `/${str(v)}` : str(v))) },
+    { label: "Associated with", get: (_o, j) => orNC(pickSpec(j, /associat|appliedto|targets?/i), (v) => aa.join(v)) },
   ],
   subnet: cciCols("subnet", "Addresses"),
   "subnet-set": cciCols("subnet-set", "Addresses"),
   "nat-rule": cciCols("nat-rule", "Rule"),
   "static-route": cciCols("static-route", "Route"),
-  "gateway-connection": cciCols("gateway-connection", "Configuration"),
-  "vpc-service-profile": cciCols("vpc-service-profile", "Configuration"),
+  "gateway-connection": [
+    { label: "Name", get: (o) => o.name },
+    { label: "Region", get: (_o, j) => str(specOf(j).regionName) },
+    { label: "Advertised External Blocks", get: (_o, j) => aa.join(((specOf(j).advertiseOutboundNetworks ?? {}) as J).allowExternalBlockNames) || "-" },
+    { label: "Advertise Private", get: (_o, j) => (truthy(((specOf(j).advertiseOutboundNetworks ?? {}) as J).allowPrivate) ? "Yes" : "No") },
+    { label: "SNAT", get: (_o, j) => (truthy(((specOf(j).natConfig ?? {}) as J).enableSNAT) ? "Enabled" : "Disabled") },
+  ],
+  // the portal's Virtual Private Clouds > DHCP Settings
+  "vpc-service-profile": [
+    { label: "Name", get: (o) => o.name, render: (o, j) => (
+      <>
+        {o.name}
+        {truthy(specOf(j).isDefault) && <span className="vl-chip-default">Default</span>}
+      </>
+    ) },
+    { label: "Region", get: (_o, j) => str(specOf(j).regionName) },
+    { label: "DHCP", get: (_o, j) => { const d = (specOf(j).dhcpConfig ?? {}) as J; return d.dhcpServerConfig ? (truthy(((d.dhcpServerConfig as J).advancedConfig as J | undefined)?.isDistributedDHCP) ? "Distributed DHCP server" : "DHCP server") : d.dhcpRelayConfig ? "DHCP relay" : "-"; } },
+    { label: "Lease Time", get: (_o, j) => { const t = Number(((specOf(j).dhcpConfig as J | undefined)?.dhcpServerConfig as J | undefined)?.leaseTime); return t ? `${t} s${t % 3600 === 0 ? ` (${t / 3600} h)` : ""}` : "-"; } },
+  ],
   "network-limit": cciCols("network-limit", "Limits"),
-  "firewall-policy": cciCols("firewall-policy", "Rules"),
+  "firewall-policy": [
+    { label: "Name", get: (o) => o.name, render: (o, j) => (
+      <>
+        {o.name}
+        {truthy(specOf(j).isDefault) && <span className="vl-chip-default">Default</span>}
+      </>
+    ) },
+    { label: "Category", get: (_o, j) => orNC(specOf(j).category) },
+    { label: "Applied To", get: (_o, j) => orNC(((specOf(j).appliedTo ?? {}) as J).groupNames, (v) => aa.join(v)) },
+    { label: "Rules", get: (_o, j) => orNC(((j.status ?? {}) as J).ruleCount ?? (specOf(j).rules as unknown[] | undefined)?.length) },
+    { label: "Priority", get: (_o, j) => orNC(specOf(j).priority) },
+    { label: "Stateful", get: (_o, j) => orNC(specOf(j).stateful, (v) => (v === false ? "No" : "Yes")) },
+  ],
   "gateway-firewall-policy": cciCols("gateway-firewall-policy", "Rules"),
   // the portal's Firewall > Security Profiles columns; the CCI spec is read by field name pattern
   "security-profile": [
@@ -228,11 +283,27 @@ const AA_COLS: Partial<Record<Kind, Col[]>> = {
         {isDefaultProfile(j) && <span className="vl-chip-default">Default</span>}
       </>
     ) },
-    { label: "Security Strategy", get: (_o, j) => str(pickSpec(j, /strateg/i) ?? "none") },
-    { label: "Gateway Firewall Activation", get: (_o, j) => (truthy(pickSpec(j, /gateway.?firewall|firewall.?(enabled|activation|enable)/i)) ? "On" : "Off"), render: (_o, j) => toggle(truthy(pickSpec(j, /gateway.?firewall|firewall.?(enabled|activation|enable)/i))) },
+    { label: "Security Strategy", get: (_o, j) => orNC(pickSpec(j, /strateg/i), (v) => aa.join(v)) },
+    { label: "Gateway Firewall Activation", get: (_o, j) => (pickSpec(j, /northsouth|gateway.?firewall|firewall.?(enabled|activation|enable)/i) === undefined ? NC : gwFirewall(j) ? "On" : "Off"), render: (_o, j) => (pickSpec(j, /northsouth|gateway.?firewall|firewall.?(enabled|activation|enable)/i) === undefined ? ncCell(NC) : toggle(gwFirewall(j))) },
     { label: "VPC Applied To", get: (o, _j, l) => String(attachedVpcs(o.name, l ?? null)) },
   ],
-  "security-group": cciCols("security-group", "Members"),
+  "security-group": [
+    { label: "Name", get: (o) => o.name, render: (o, j) => (
+      <>
+        {o.name}
+        {truthy(specOf(j).systemOwned) && <span className="vl-chip-default">System</span>}
+      </>
+    ) },
+    { label: "Project", get: (_o, j) => str(metaOf(j).namespace) || "-" },
+    { label: "Region", get: (_o, j) => str(specOf(j).regionName) },
+    { label: "Members", get: (_o, j) => cciSummary("security-group", j) || "-" },
+  ],
+  "vpc-security-group": [
+    { label: "Name", get: (o) => o.name },
+    { label: "VPC", get: (_o, j) => str(specOf(j).vpcName) },
+    { label: "Region", get: (_o, j) => str(specOf(j).regionName) },
+    { label: "System Owned", get: (_o, j) => (truthy(specOf(j).systemOwned) ? "Yes" : "No") },
+  ],
   "k8s-policy": cciCols("k8s-policy", "Configuration"),
   "project-role": cciCols("project-role", "Configuration"),
   "project-role-binding": cciCols("project-role-binding", "Binding"),
@@ -512,7 +583,7 @@ function ObjectList({ kind, title, ledger, onNav, embedded }: { kind: Kind; titl
             {cols.map((c, i) => (
               <span key={c.label} className={i === 0 ? "vl-name" : undefined} title={c.get(o, j, ledger)}>
                 {i === 0 && kind === "catalog-item" && <ItemIcon o={o} l={ledger} size={18} />}
-                {c.render ? c.render(o, j) : c.get(o, j, ledger)}
+                {c.render ? c.render(o, j) : ncCell(c.get(o, j, ledger), kind in AA_COLS)}
                 {i === 0 && o.selectedBy === "dependency" && <span className="tag" title="Added to the export as a dependency">dep</span>}
               </span>
             ))}
@@ -753,8 +824,58 @@ function ListPageInner({ page, ledger, onNav }: { page: PageId; ledger: Ledger; 
   if (page === "event-topics") return <EventTopics ledger={ledger} onNav={onNav} />;
   if (page === "workflows" || page === "orch-workflows") return <VroWorkflows ledger={ledger} onNav={onNav} title="Workflows" />;
   if (item.tabs) return <TabbedList key={page} page={page} ledger={ledger} onNav={onNav} />;
+  if (page === "aa-projects") return <AaProjects ledger={ledger} onNav={onNav} />;
   if (!item.kind) return null;
   return <ObjectList key={page} kind={item.kind} title={item.label === "Definitions" ? "Policy Definitions" : item.label === "IP Management" ? "IP Address Blocks" : item.label} ledger={ledger} onNav={onNav} />;
+}
+
+/** All Apps Projects page: the portal's Utilization / Cost / Summary cards above the list. */
+function AaProjects({ ledger, onNav }: { ledger: Ledger; onNav: (k: string) => void }) {
+  const u = useMemo(() => readUtilization(ledger.files.get("utilization.json")), [ledger]);
+  const count = (...kinds: string[]) => ledger.objects.filter((o) => kinds.includes(o.type)).length;
+  return (
+    <>
+      <div className="vl-headbar">
+        <h2 className="vc-title">Projects</h2>
+        <span className="vc-ro">Read-only</span>
+      </div>
+      <div className="aa-cards">
+        <section className="aa-card">
+          <h3>Utilization</h3>
+          {u?.org ? (
+            <div className="aa-stats">
+              <div className="aa-stat c1"><b>{fmtCpu(u.org.cpu)}</b><span>Total CPU</span></div>
+              <div className="aa-stat c2"><b>{fmtGb(u.org.memory)}</b><span>Total Memory</span></div>
+              <div className="aa-stat c3"><b>{fmtGb(u.org.storage)}</b><span>Total Storage</span></div>
+            </div>
+          ) : (
+            <p className="muted small">Not in this package. Run the collector with <code>-IncludeUtilization</code> to record it.</p>
+          )}
+        </section>
+        <section className="aa-card">
+          <h3>Cost</h3>
+          {u?.org?.cost !== undefined ? (
+            <div className="aa-stats">
+              <div className="aa-stat c4"><b>{fmtCost(u.org.cost, u.org.currency)}</b><span>Cost to date this month</span></div>
+            </div>
+          ) : (
+            <p className="muted small">{u ? "No price data." : "Not in this package."}</p>
+          )}
+        </section>
+        <section className="aa-card">
+          <h3>Summary</h3>
+          <div className="aa-stats plain">
+            <div className="aa-stat"><b>{count("project")}</b><span>Projects</span></div>
+            <div className="aa-stat"><b>{count("namespace")}</b><span>Namespaces</span></div>
+            <div className="aa-stat"><b>{count("policy", "k8s-policy")}</b><span>Policies</span></div>
+            <div className="aa-stat"><b>{count("user")}</b><span>Users</span></div>
+          </div>
+        </section>
+      </div>
+      {u?.capturedAt && <p className="muted small aa-asof">Utilization and cost as recorded at export, {new Date(u.capturedAt).toLocaleString()}, not live values.</p>}
+      <ObjectList kind="project" title="Projects" ledger={ledger} onNav={onNav} embedded />
+    </>
+  );
 }
 
 const tabKey = (page: PageId) => `vcfa-ledger-tab-${page}`;

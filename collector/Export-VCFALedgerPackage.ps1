@@ -80,7 +80,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ToolName    = 'VCFA Ledger Collector'
-$ToolVersion = '2026.8.3'
+$ToolVersion = '2026.8.4'
 $FormatVersion = '1.0'
 
 # =====================================================================================
@@ -505,7 +505,7 @@ function Get-K8sList([string]$Path) {
 # Kubernetes resources never read: credentials, auth reviews, events
 $K8sSkip = '(?i)secret|token|credential|kubeconfig|^events$|reviews$|^bindings$'
 # Runtime / request objects, not configuration (deployments, requests, write-only and state objects)
-$K8sRuntime = '(?i)^instance|requests$|writes$|userevents$|allocationstates$|limitstates$|^clusterpolicyinsights$|ipaddressallocations$'
+$K8sRuntime = '(?i)^instance|requests$|writes$|userevents$|allocationstates$|limitstates$|^clusterpolicyinsights$|^ipaddressallocations$'
 
 # Every VMware resource the organization publishes through the Cloud Consumption Interface.
 # Namespaced resources are listed cluster-wide where allowed, otherwise once per project namespace.
@@ -1052,6 +1052,8 @@ $CciKinds = @(
     # org-level groups are the portal's Firewall > Groups; VPC-level groups belong to one VPC (shown on its page)
     @{ Re = '(?i)^networksecuritygroups$';                 Kind = 'security-group';       Cat = 'Security groups' }
     @{ Re = '(?i)^vpcnetworksecuritygroups$';              Kind = 'vpc-security-group';   Cat = 'VPC security groups' }
+    # a VPC's default SNAT IP (the portal's "Default SNAT IP" column)
+    @{ Re = '(?i)^vpcipaddressallocations$';               Kind = 'vpc-ip-allocation';    Cat = 'VPC IP allocations' }
     @{ Re = '(?i)natrules$';                               Kind = 'nat-rule';             Cat = 'NAT rules' }
     @{ Re = '(?i)staticroutes$';                           Kind = 'static-route';         Cat = 'Static routes' }
     @{ Re = '(?i)^gatewayconnections$';                    Kind = 'gateway-connection';   Cat = 'Gateway connections' }
@@ -1406,7 +1408,7 @@ $AllAppsFolders = @{
     'subnet' = 'networking/subnets'; 'subnet-set' = 'networking/subnet-sets'
     'firewall-policy' = 'firewall/distributed'; 'gateway-firewall-policy' = 'firewall/gateway'
     'security-profile' = 'firewall/security-profiles'; 'security-group' = 'firewall/groups'
-    'security-profile-attachment' = 'firewall/security-profile-attachments'; 'vpc-security-group' = 'firewall/vpc-groups'
+    'security-profile-attachment' = 'firewall/security-profile-attachments'; 'vpc-security-group' = 'firewall/vpc-groups'; 'vpc-ip-allocation' = 'networking/vpc-ip-allocations'
     'nat-rule' = 'networking/nat-rules'; 'static-route' = 'networking/static-routes'
     'gateway-connection' = 'networking/gateway-connections'; 'vpc-service-profile' = 'networking/vpc-service-profiles'
     'network-limit' = 'networking/limits'; 'k8s-policy' = 'policies/kubernetes'

@@ -7,7 +7,7 @@ import { ItemIcon } from "./vcfa/Catalog";
 import { RequestForm } from "./vcfa/RequestForm";
 import { InfraView } from "./vcfa/Infra";
 import { WorkflowView } from "./vcfa/Workflow";
-import { conditions, detailRows, isK8s } from "../lib/allapps";
+import { conditions, detailRows, fmtCost, fmtCpu, fmtGb, isK8s, readUtilization } from "../lib/allapps";
 import { component, kindLabel, langFor, policyTypeLabel, readJson, relLabel, shortId, vroStatus, type Ledger, type LedgerObject, type Ref } from "../lib/ledger";
 
 type J = Record<string, unknown>;
@@ -440,11 +440,24 @@ function PropertyGroupView({ o, l }: { o: LedgerObject; l: Ledger }) {
 }
 
 /** All Apps objects: the spec (CCI) or the tenant API fields as readable rows, plus status conditions. */
-function AllAppsView({ main, kind }: { main: J | null; kind: string }) {
+function AllAppsView({ main, kind, name, ledger }: { main: J | null; kind: string; name: string; ledger: Ledger }) {
   const rows = detailRows(main);
   const conds = conditions(main);
+  // utilization at export time for a project or supervisor namespace (collector -IncludeUtilization)
+  const u = kind === "project" || kind === "namespace" ? readUtilization(ledger.files.get("utilization.json")) : null;
+  const ur = u ? (kind === "project" ? u.projects : u.namespaces).find((r) => r.name === name) : undefined;
   return (
     <>
+      {ur && (
+        <Card title="Utilization" extra={<span className="muted small">{u?.capturedAt ? `at export, ${new Date(u.capturedAt).toLocaleString()}` : "at export"}</span>}>
+          <div className="aa-stats">
+            <div className="aa-stat c1"><b>{fmtCpu(ur.cpu)}</b><span>CPU</span></div>
+            <div className="aa-stat c2"><b>{fmtGb(ur.memory)}</b><span>Memory</span></div>
+            <div className="aa-stat c3"><b>{fmtGb(ur.storage)}</b><span>Storage</span></div>
+            {ur.cost !== undefined && <div className="aa-stat c4"><b>{fmtCost(ur.cost, ur.currency)}</b><span>Cost to date this month</span></div>}
+          </div>
+        </Card>
+      )}
       {(kind === "secret" || kind === "identity-provider" || kind === "integration") && (
         <p className="muted small" style={{ margin: "0 0 12px" }}>
           {kind === "secret" ? "Metadata only: the collector never reads secret values." : "Passwords, client secrets, tokens and private keys are dropped by the collector."}
@@ -532,7 +545,7 @@ export function ObjectView({ o, ledger, onNav }: { o: LedgerObject; ledger: Ledg
       );
       break;
     default:
-      body = <AllAppsView main={main} kind={o.type} />;
+      body = <AllAppsView main={main} kind={o.type} name={o.name} ledger={ledger} />;
   }
   const desc = s(main?.description);
   return (

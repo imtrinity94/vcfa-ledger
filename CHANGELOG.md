@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.8.4 - 2026-12-08
+
+- All Apps: VPC IP address allocations are exported (`networking/vpc-ip-allocations`), for the VPC's default SNAT IP
+
 ## 2026.8.3 - 2026-12-08
 
 - All Apps: VPC-level security groups (`vpcnetworksecuritygroups`) are a type of their own, linked to their VPC, instead of being counted with the organization's groups (`networksecuritygroups`), which are what the portal shows under Firewall > Groups
