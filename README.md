@@ -10,7 +10,7 @@ The project has two parts:
 
 | Part | Status | What it does |
 |---|---|---|
-| `collector/Export-VCFALedgerPackage.ps1` | 2026.7.1 | PowerShell 5.1 script. Logs into one VM Apps or All Apps org and writes a `.vcfapkg` package (read-only, GET calls only). |
+| `collector/Export-VCFALedgerPackage.ps1` | 2026.8.0 | PowerShell 5.1 script. Logs into one VM Apps or All Apps org and writes a `.vcfapkg` package (read-only, GET calls only; `-IncludeUtilization` adds three read-only metrics requests on All Apps). |
 | `viewer/` | 2026.14.0 | Web app that opens a `.vcfapkg` in the browser, laid out like the VCF Automation UI (tabs, left nav, list pages, catalog, request forms, policy pages), read-only. |
 
 ## Collector
@@ -40,6 +40,7 @@ It asks for the FQDN, organization, TLS check and credentials. Useful switches:
 | `-IncludeSystemSubscriptions` | Keep built-in / system subscriptions (left out by default) |
 | `-NoArchive` | Write the folder only, no `.vcfapkg` zip |
 | `-OutputPath` | Where the `VM Apps - <org>` / `All Apps - <org>` folder goes (default: current folder) |
+| `-IncludeUtilization` | All Apps only: also record utilization at export time (CPU, memory, storage per organization, project and namespace) in `utilization.json`. It is a POST of a `UtilizationMetricsRequest` that is only computed and answered, the same request the portal's Projects page sends; without the switch the collector makes GET calls only |
 | `-OrgType` | `Auto` (default), `VMApps` or `AllApps`. Auto works it out after login; set it only if the detection is wrong |
 
 There is also a `$Preset` block at the top of the script to pre-fill FQDN, org and credentials for repeat runs.

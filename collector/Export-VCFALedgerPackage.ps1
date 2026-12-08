@@ -5,7 +5,8 @@
 
 .DESCRIPTION
     Logs into one organization, works out whether it is a VM Apps or an All Apps
-    organization (override with -OrgType), and captures, read-only (GET calls only):
+    organization (override with -OrgType), and captures, read-only (GET calls only; with
+    -IncludeUtilization on an All Apps org, also three read-only utilization metrics requests):
       - Cloud templates (current content + every version)
       - Catalog content sources, catalog items and their custom request forms
       - Policies (approval, lease, day-2 actions, content sharing, quota, limits ...)
@@ -33,6 +34,12 @@
     Related objects are pulled in automatically, e.g. the ABX action behind a
     selected subscription or the cloud template behind a selected catalog item.
 
+    -IncludeUtilization (All Apps only) records the organization's resource utilization at
+    export time (CPU, memory, storage per organization, project and supervisor namespace), the
+    numbers the portal shows on the Projects page. The Cloud Consumption Interface serves them
+    as a UtilizationMetricsRequest, which is a POST: the request is computed and answered, nothing
+    is created or changed (the portal sends the same request on every page load).
+
     Runs on Windows PowerShell 5.1 (also works on PowerShell 7).
 
 .EXAMPLE
@@ -48,6 +55,10 @@
 .EXAMPLE
     .\Export-VCFALedgerPackage.ps1 -Fqdn auto.vmw.lab -Organization allapps-org-01 -OrgType AllApps
     Skips the organization type detection.
+
+.EXAMPLE
+    .\Export-VCFALedgerPackage.ps1 -Fqdn auto.vmw.lab -Organization allapps-org-01 -IncludeUtilization
+    All Apps export plus utilization at export time.
 #>
 [CmdletBinding()]
 param(
@@ -62,12 +73,14 @@ param(
     [switch]$NoArchive,
     [string]$OutputPath,
     [ValidateSet('Auto', 'VMApps', 'AllApps')]
-    [string]$OrgType = 'Auto'
+    [string]$OrgType = 'Auto',
+    # All Apps: also record utilization at export time (one read-only metrics request per scope, a POST)
+    [switch]$IncludeUtilization
 )
 
 $ErrorActionPreference = 'Stop'
 $ToolName    = 'VCFA Ledger Collector'
-$ToolVersion = '2026.7.1'
+$ToolVersion = '2026.8.0'
 $FormatVersion = '1.0'
 
 # =====================================================================================
@@ -274,6 +287,30 @@ function Invoke-Vcfa([string]$Path) {
                 $script:Conn.Token = Connect-Vcfa
                 continue
             }
+            throw
+        }
+    }
+}
+
+# All Apps utilization at export time, for one scope (Organization, Project or SupervisorNamespace).
+# A UtilizationMetricsRequest is posted and answered with its status.stats; nothing is stored or changed.
+function Get-Utilization([string]$ResourceType) {
+    $wo = Get-WebOpts
+    $body = [ordered]@{
+        apiVersion = 'infrastructure.cci.vmware.com/v1alpha1'
+        kind       = 'UtilizationMetricsRequest'
+        metadata   = [ordered]@{ name = 'vcfa-ledger-utilization' }
+        spec       = [ordered]@{ resourceType = $ResourceType; sortOrder = 'DESCENDING' }
+    } | ConvertTo-Json -Depth 5 -Compress
+    $uri = "$($script:Conn.Base)/cci/kubernetes/apis/infrastructure.cci.vmware.com/v1alpha1/utilizationmetricsrequests"
+    for ($attempt = 0; $attempt -lt 2; $attempt++) {
+        try {
+            $r = Invoke-RestMethod @wo -Method Post -Uri $uri -ContentType 'application/json' -Body $body `
+                -Headers @{ Authorization = "Bearer $($script:Conn.Token)"; Accept = 'application/json' }
+            return (Get-P (Get-P $r @('status')) @('stats'))
+        }
+        catch {
+            if ($attempt -eq 0 -and (Get-StatusCode $_) -eq 401) { $script:Conn.Token = Connect-Vcfa; continue }
             throw
         }
     }
@@ -798,6 +835,7 @@ $IsAllApps = $OrgKind -eq 'AllApps'
 $OrgLabel = if ($IsAllApps) { 'All Apps' } else { 'VM Apps' }
 Write-Host "  Organization type: $OrgLabel ($($ok.How))" -ForegroundColor Green
 if ($OrgType -eq 'Auto') { Write-Host "  (if that is wrong, run again with -OrgType $(if ($IsAllApps) { 'VMApps' } else { 'AllApps' }))" -ForegroundColor Gray }
+if ($IncludeUtilization -and -not $IsAllApps) { Write-Host '  -IncludeUtilization applies to All Apps organizations only; ignored' -ForegroundColor Gray }
 
 $about = Get-Safe 'about' '/iaas/api/about'
 $apiVersion = Get-P $about @('latestApiVersion')
@@ -860,7 +898,7 @@ if ($netProfiles.Count -gt 0) {
 $aaRegions = @(); $aaZones = @(); $aaNsSummaries = @(); $aaVmClasses = @(); $aaStorClasses = @()
 $aaLibraries = @(); $aaLibItems = @(); $aaUsers = @(); $aaGroups = @(); $aaRoles = @(); $aaSvcAccts = @()
 $aaIntegrations = @(); $aaSecrets = @(); $aaIdps = @()
-$aaCci = @(); $aaNsClasses = @()
+$aaCci = @(); $aaNsClasses = @(); $aaUtil = $null
 if ($IsAllApps) {
     $aaRegions     = Get-Section 'Regions'             '/cloudapi/v1/regions'               { Get-CloudList 'regions' }
     $aaZones       = Get-Section 'Zones'               '/cloudapi/v1/zones'                 { Get-CloudList 'zones' }
@@ -902,6 +940,22 @@ if ($IsAllApps) {
     }
     $projNamesForCci = @($projects | ForEach-Object { "$($_.name)"; "$($_.name)".ToLowerInvariant() } | Where-Object { $_ } | Select-Object -Unique)
     $aaCci         = Get-Section 'CCI resources'       '/cci/kubernetes/apis'               { Get-CciResources $projNamesForCci }
+    if ($IncludeUtilization) {
+        $aaUtil = [ordered]@{ capturedAt = (Get-Date).ToUniversalTime().ToString('o'); note = 'Utilization at export time (UtilizationMetricsRequest), not a live value' }
+        foreach ($rt in @('Organization', 'Project', 'SupervisorNamespace')) {
+            $ep = "/cci/kubernetes/apis/infrastructure.cci.vmware.com/v1alpha1/utilizationmetricsrequests ($rt)"
+            Write-Host ('  {0,-25} ' -f "Utilization ($rt)") -NoNewline
+            try {
+                $aaUtil[$rt] = Get-Utilization $rt
+                Add-Log "Utilization ($rt)" $ep 'OK' 1 ''
+                Write-Host 'OK' -ForegroundColor Green
+            }
+            catch {
+                Add-Log "Utilization ($rt)" $ep 'FAILED' 0 (Get-ErrMsg $_)
+                Write-Host "FAILED  $(Get-ErrMsg $_)" -ForegroundColor Yellow
+            }
+        }
+    }
 }
 
 # Regions and accounts by id, so infrastructure objects can be shown as "account / region"
@@ -1648,6 +1702,10 @@ $manifest = [ordered]@{
     log           = $script:Log.ToArray()
 }
 if ($IsAllApps) { $manifest.cciSummary = $cciSummary.ToArray() }
+if ($aaUtil) {
+    Save-Json 'utilization.json' $aaUtil
+    $manifest.utilization = [ordered]@{ file = 'utilization.json'; capturedAt = $aaUtil.capturedAt }
+}
 Save-Json 'manifest.json' $manifest
 
 # =====================================================================================
