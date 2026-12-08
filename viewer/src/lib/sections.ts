@@ -235,14 +235,8 @@ const AA_SECTIONS: Section[] = [
         label: "Regions",
         icon: I.region,
         items: [
-          {
-            page: "aa-regions",
-            label: "Regions",
-            tabs: [
-              { label: "Regions", kind: "region" },
-              { label: "Zones", kind: "zone" },
-            ],
-          },
+          // zones show inside each region's expand panel, as in the portal
+          { page: "aa-regions", label: "Regions", kind: "region" },
         ],
       },
       { label: "Namespaces", icon: I.namespace, items: [{ page: "aa-namespaces", label: "Namespaces", kind: "namespace" }] },

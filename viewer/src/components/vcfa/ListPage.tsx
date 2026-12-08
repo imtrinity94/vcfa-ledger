@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { policyTypeLabel, readJson, relLabel, vroStatus, type Ledger, type LedgerObject, type Kind } from "../../lib/ledger";
 import { itemKinds, pageInfo, type PageId } from "../../lib/sections";
 import { ItemIcon } from "./Catalog";
@@ -163,6 +163,51 @@ const sizing = (o: LedgerObject, l?: Ledger | null) => {
   return c && l ? classSizing((readJson(l, c.path) ?? null) as J | null) : undefined;
 };
 
+/** A namespace's limit for CPU, memory or storage, summed over its zones / storage classes (status, else spec overrides). */
+const nsLimit = (j: J, what: "cpu" | "memory" | "storage"): string | undefined => {
+  const st = (j.status ?? {}) as J;
+  const ov = (specOf(j).classConfigOverrides ?? {}) as J;
+  if (what === "storage") {
+    const sc = (Array.isArray(st.storageClasses) ? st.storageClasses : ov.storageClasses) as J[] | undefined;
+    if (!Array.isArray(sc) || !sc.length) return undefined;
+    const gb = sc.reduce((n, x) => n + qtyGiB(x.limit), 0);
+    return isNaN(gb) ? undefined : `${gb.toFixed(2)} GB`;
+  }
+  const zs = (Array.isArray(st.zones) ? st.zones : ov.zones) as J[] | undefined;
+  if (!Array.isArray(zs) || !zs.length) return undefined;
+  if (what === "cpu") {
+    const mhz = zs.reduce((n, z) => n + qtyMHz(z.cpuLimit), 0);
+    return isNaN(mhz) ? undefined : `${Math.round((mhz / 1000) * 100) / 100} GHz`;
+  }
+  const gb = zs.reduce((n, z) => n + qtyGiB(z.memoryLimit), 0);
+  return isNaN(gb) ? undefined : `${gb.toFixed(2)} GB`;
+};
+const qtyMHz = (v: unknown): number => {
+  const m = /^([\d.]+)\s*(M|MHz|G|GHz)?$/.exec(str(v).trim());
+  return m ? Number(m[1]) * (/^G/.test(m[2] ?? "") ? 1000 : 1) : NaN;
+};
+const qtyGiB = (v: unknown): number => {
+  const m = /^([\d.]+)\s*(Ki|Mi|Gi|Ti)?$/.exec(str(v).trim());
+  if (!m) return NaN;
+  const mult: Record<string, number> = { Ki: 1 / 1048576, Mi: 1 / 1024, Gi: 1, Ti: 1024 };
+  return Number(m[1]) * (m[2] ? mult[m[2]] : 1 / 1073741824);
+};
+/** "Not captured / 40 GHz": the used amount is not in the namespace record; the limit is. */
+const nsUse = (j: J, what: "cpu" | "memory" | "storage") => {
+  const lim = nsLimit(j, what);
+  return lim ? `${NC} / ${lim}` : NC;
+};
+const nsUseCell = (j: J, what: "cpu" | "memory" | "storage") => {
+  const lim = nsLimit(j, what);
+  return lim ? (
+    <span>
+      <span className="vl-nc" title="The used amount is not in the namespace record">used {NC.toLowerCase()}</span> / {lim}
+    </span>
+  ) : (
+    ncCell(NC)
+  );
+};
+
 /** Default SNAT IP of a VPC from its IP address allocation (collector 2026.8.4+), when the package has one. */
 const vpcSnatIp = (o: LedgerObject, l: Ledger | null): string | undefined => {
   if (!l) return undefined;
@@ -231,10 +276,6 @@ const AA_COLS: Partial<Record<Kind, Col[]>> = {
   ],
   region: [
     { label: "Name", get: (o) => o.name },
-    { label: "Load Balancer", get: (_o, j) => str(j.loadBalancerType) },
-    { label: "Supervisors", get: (_o, j) => aa.names(j.supervisors) },
-    { label: "Storage Policies", get: (_o, j) => aa.names(j.storagePolicies) },
-    { label: "Status", get: (_o, j) => (str(j.status) === "******" ? "" : str(j.status)), render: (_o, j) => statusChip(str(j.status) === "******" ? "" : str(j.status)) },
   ],
   zone: [
     { label: "Name", get: (o) => o.name },
@@ -273,7 +314,18 @@ const AA_COLS: Partial<Record<Kind, Col[]>> = {
     { label: "Image ID", get: (_o, j) => str(j.imageIdentifier) },
     { label: "Status", get: (_o, j) => str(j.status), render: (_o, j) => statusChip(str(j.status)) },
   ],
-  namespace: cciCols("namespace", "Configuration"),
+  // the portal's Namespaces columns. The namespace record holds limits but not the used amounts,
+  // so "used" is Not captured (the utilization API's per-namespace figures do not match the portal).
+  namespace: [
+    { label: "Name", get: (o) => o.name },
+    { label: "Project", get: (_o, j) => orNC(metaOf(j).namespace) },
+    { label: "Status", get: (_o, j) => conditionStatus(j) || NC, render: (_o, j) => (conditionStatus(j) ? statusChip(conditionStatus(j)) : ncCell(NC)) },
+    { label: "Region", get: (_o, j) => orNC(specOf(j).regionName) },
+    { label: "VPC", get: (_o, j) => orNC(specOf(j).vpcName) },
+    { label: "CPU Utilization", get: (_o, j) => nsUse(j, "cpu"), render: (_o, j) => nsUseCell(j, "cpu") },
+    { label: "Memory Utilization", get: (_o, j) => nsUse(j, "memory"), render: (_o, j) => nsUseCell(j, "memory") },
+    { label: "Storage", get: (_o, j) => nsUse(j, "storage"), render: (_o, j) => nsUseCell(j, "storage") },
+  ],
   // the portal's Namespace Class columns; sizing comes from the class config (collector 2026.9.0+)
   "namespace-class": [
     { label: "Name", get: (o) => o.name },
@@ -925,6 +977,7 @@ function ListPageInner({ page, ledger, onNav }: { page: PageId; ledger: Ledger; 
   if (item.tabs) return <TabbedList key={page} page={page} ledger={ledger} onNav={onNav} />;
   if (page === "aa-projects") return <AaProjects ledger={ledger} onNav={onNav} />;
   if (page === "aa-dfw") return <DfwPage ledger={ledger} onNav={onNav} />;
+  if (page === "aa-regions") return <RegionsPage ledger={ledger} onNav={onNav} />;
   if (page === "aa-identity-providers") return <IdentityProviders ledger={ledger} onNav={onNav} />;
   if (!item.kind) return null;
   return <ObjectList key={page} kind={item.kind} title={item.label === "Definitions" ? "Policy Definitions" : item.label === "IP Management" ? "IP Address Blocks" : item.label} ledger={ledger} onNav={onNav} />;
@@ -1075,6 +1128,164 @@ function DfwPage({ ledger, onNav }: { ledger: Ledger; onNav: (k: string) => void
         ))}
         {!rows.length && <div className="vl-empty">No policies in this category.</div>}
         <div className="vl-foot">{rows.length} {rows.length === 1 ? "policy" : "policies"}</div>
+      </div>
+    </>
+  );
+}
+
+/** Regions as the portal draws them: Name, Zones, Namespaces, Utilization (used / available), and an expand panel per region. */
+const num = (v: unknown) => (v === undefined || v === null || v === "" || isNaN(Number(v)) || Number(v) < 0 ? undefined : Number(v));
+const r2n = (n: number) => Math.round(n * 100) / 100;
+const fGHz = (mhz: number) => `${r2n(mhz / 1000)} GHz`;
+const fGB = (mib: number) => `${r2n(mib / 1024).toFixed(2)} GB`;
+const fTB = (mib: number) => `${r2n(mib / 1048576).toFixed(2)} TB`;
+/** Used / available bar, as the portal draws it; "Not captured" when either side is missing. */
+function UseBar({ label, used, avail, fmt, tone }: { label: string; used?: number; avail?: number; fmt: (n: number) => string; tone: string }) {
+  if (used === undefined || avail === undefined) return <span className="aa-ubar">{label}: <span className="vl-nc">{NC}</span></span>;
+  const pct = avail > 0 ? Math.min(100, (used / avail) * 100) : 0;
+  const unit = fmt(avail).split(" ")[1];
+  return (
+    <span className="aa-ubar">
+      <span className="aa-usage-track wide"><span className={`aa-usage-fill ${tone}`} style={{ width: `${Math.max(pct, pct > 0 ? 2 : 0)}%` }} /></span>
+      <b>{label}: {fmt(used).split(" ")[0]} / {fmt(avail).split(" ")[0]} {unit}</b>
+    </span>
+  );
+}
+function RegionsPage({ ledger, onNav }: { ledger: Ledger; onNav: (k: string) => void }) {
+  const rows = useMemo(() => {
+    const all = (type: string) => ledger.objects.filter((x) => x.type === type).map((x) => ({ x, j: (readJson(ledger, x.path) ?? {}) as J }));
+    const zones = all("zone"), scs = all("storage-class"), vmcs = all("vm-class"), nss = all("namespace");
+    const regionOf = (j: J) => str((j.region as J | undefined)?.name ?? specOf(j).regionName ?? j.regionName);
+    const cci = ((ledger.manifest as unknown as J).cciSummary ?? []) as J[];
+    const pol = cci.find((c) => str(c.resource) === "regioninfrapolicies");
+    return ledger.objects
+      .filter((o) => o.type === "region")
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((o) => {
+        const z = zones.filter((x) => regionOf(x.j) === o.name);
+        const sc = scs.filter((x) => regionOf(x.j) === o.name);
+        const sum = (list: { j: J }[], k: string) => {
+          const v = list.map((x) => num(x.j[k]));
+          return list.length && v.every((n) => n !== undefined) ? v.reduce((a, b) => a! + b!, 0) : undefined;
+        };
+        return {
+          o,
+          zones: z,
+          storage: sc,
+          vmClasses: vmcs.filter((x) => regionOf(x.j) === o.name).map((x) => x.x).sort((a, b) => a.name.localeCompare(b.name)),
+          namespaces: ledger.objects.some((x) => x.type === "namespace") ? nss.filter((x) => regionOf(x.j) === o.name).length : undefined,
+          cpu: [sum(z, "cpuUsedMHz"), sum(z, "cpuLimitMHz")] as const,
+          mem: [sum(z, "memoryUsedMiB"), sum(z, "memoryLimitMiB")] as const,
+          sto: [sum(sc, "storageConsumedMiB"), sum(sc, "storageCapacityMiB")] as const,
+          // infrastructure policies are only counted by the collector: 0 listed (and allowed) means none
+          policies: pol && !pol.forbidden ? Number(pol.count) : undefined,
+        };
+      });
+  }, [ledger]);
+  const [open, setOpen] = useState<string | null>(null);
+  const [zoneTab, setZoneTab] = useState(0);
+  const [vmPage, setVmPage] = useState(0);
+  const PER = 5;
+  return (
+    <>
+      <div className="vl-headbar">
+        <h2 className="vc-title">Regions</h2>
+        <span className="vc-ro">Read-only</span>
+      </div>
+      <div className="vl-grid">
+        <div className="vl-row vl-head aa-reg-row">
+          <span /><span className="vl-sort">Name</span><span>Zones</span><span>Namespaces</span><span>Utilization (Used / Available)</span>
+        </div>
+        {rows.map((r) => (
+          <Fragment key={r.o.key}>
+            <div className="vl-row aa-reg-row">
+              <button className="aa-expand" aria-expanded={open === r.o.key} title={open === r.o.key ? "Collapse" : "Expand"} onClick={() => { setOpen(open === r.o.key ? null : r.o.key); setZoneTab(0); setVmPage(0); }}>
+                {open === r.o.key ? "«" : "»"}
+              </button>
+              <span className="vl-name"><a role="button" tabIndex={0} onClick={() => onNav(r.o.key)} onKeyDown={(e) => e.key === "Enter" && onNav(r.o.key)}>{r.o.name}</a></span>
+              <span>{r.zones.length}</span>
+              <span>{r.namespaces === undefined ? ncCell(NC) : r.namespaces}</span>
+              <span className="aa-reg-use">
+                <UseBar label="CPU" used={r.cpu[0]} avail={r.cpu[1]} fmt={fGHz} tone="cpu" />
+                <UseBar label="Memory" used={r.mem[0]} avail={r.mem[1]} fmt={fGB} tone="mem" />
+                <UseBar label="Storage" used={r.sto[0]} avail={r.sto[1]} fmt={fTB} tone="cpu" />
+              </span>
+            </div>
+            {open === r.o.key && (
+              <div className="aa-reg-panel">
+                <h3>{r.o.name}</h3>
+                <h4>Resource usage</h4>
+                <div className="aa-reg-use">
+                  <UseBar label="CPU" used={r.cpu[0]} avail={r.cpu[1]} fmt={fGHz} tone="cpu" />
+                  <UseBar label="Memory" used={r.mem[0]} avail={r.mem[1]} fmt={fGB} tone="mem" />
+                  <UseBar label="Storage" used={r.sto[0]} avail={r.sto[1]} fmt={fTB} tone="cpu" />
+                </div>
+                <div className="aa-reg-two">
+                  <div>
+                    <h4>VM classes</h4>
+                    <div className="vl-grid">
+                      <div className="vl-row vl-head" style={{ gridTemplateColumns: "1fr" }}><span>Name</span></div>
+                      {r.vmClasses.slice(vmPage * PER, vmPage * PER + PER).map((v) => (
+                        <div key={v.key} className="vl-row vl-click" style={{ gridTemplateColumns: "1fr" }} role="button" tabIndex={0} onClick={() => onNav(v.key)} onKeyDown={(e) => e.key === "Enter" && onNav(v.key)}><span>{v.name}</span></div>
+                      ))}
+                      {!r.vmClasses.length && <div className="vl-empty"><span className="vl-nc">{NC}</span></div>}
+                      <div className="vl-foot aa-pager">
+                        <button disabled={vmPage === 0} onClick={() => setVmPage(vmPage - 1)} aria-label="Previous page">‹</button>
+                        <span>{vmPage + 1} / {Math.max(1, Math.ceil(r.vmClasses.length / PER))}</span>
+                        <button disabled={(vmPage + 1) * PER >= r.vmClasses.length} onClick={() => setVmPage(vmPage + 1)} aria-label="Next page">›</button>
+                        <span className="muted">{r.vmClasses.length} VM classes</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div>
+                    <h4>Storage classes</h4>
+                    <div className="vl-grid">
+                      <div className="vl-row vl-head" style={{ gridTemplateColumns: "1fr 1fr" }}><span>Name</span><span>Utilization (Used / Available)</span></div>
+                      {r.storage.map(({ x, j }) => {
+                        const u = num(j.storageConsumedMiB), c = num(j.storageCapacityMiB);
+                        return (
+                          <div key={x.key} className="vl-row vl-click" style={{ gridTemplateColumns: "1fr 1fr" }} role="button" tabIndex={0} onClick={() => onNav(x.key)} onKeyDown={(e) => e.key === "Enter" && onNav(x.key)}>
+                            <span>{x.name}</span>
+                            <span>{u === undefined || c === undefined ? <span className="vl-nc">{NC}</span> : `${fGB(u)}/${fTB(c)}`}</span>
+                          </div>
+                        );
+                      })}
+                      {!r.storage.length && <div className="vl-empty"><span className="vl-nc">{NC}</span></div>}
+                    </div>
+                  </div>
+                </div>
+                <h4>Infrastructure Policies</h4>
+                <div className="vl-grid">
+                  <div className="vl-row vl-head" style={{ gridTemplateColumns: "1fr 1fr" }}><span>Name</span><span>Description</span></div>
+                  <div className="vl-empty">{r.policies === undefined ? <span className="vl-nc">{NC}</span> : r.policies === 0 ? "No Infrastructure Policies found" : `${r.policies} infrastructure policies (counted, not exported)`}</div>
+                </div>
+                {r.zones.length > 0 && (
+                  <>
+                    <div className="rq-tabs" role="tablist">
+                      {r.zones.map((z, i) => (
+                        <button key={z.x.key} role="tab" aria-selected={i === zoneTab} className={`rq-tab ${i === zoneTab ? "on" : ""}`} onClick={() => setZoneTab(i)}>{z.x.name}</button>
+                      ))}
+                    </div>
+                    {(() => {
+                      const zj = r.zones[Math.min(zoneTab, r.zones.length - 1)].j;
+                      const cell = (v: number | undefined, f: (n: number) => string, zero: string) => (v === undefined ? <span className="vl-nc">{NC}</span> : v === 0 ? zero : f(v));
+                      return (
+                        <div className="aa-reg-zone">
+                          <div><span>CPU limit</span><b>{cell(num(zj.cpuLimitMHz), fGHz, "0 Hz")}</b></div>
+                          <div><span>CPU reserve</span><b>{cell(num(zj.cpuReservationMHz), fGHz, "0 Hz")}</b></div>
+                          <div><span>Memory limit</span><b>{cell(num(zj.memoryLimitMiB), fGB, "0 MB")}</b></div>
+                          <div><span>Memory reserve</span><b>{cell(num(zj.memoryReservationMiB), fGB, "0 MB")}</b></div>
+                        </div>
+                      );
+                    })()}
+                  </>
+                )}
+              </div>
+            )}
+          </Fragment>
+        ))}
+        {!rows.length && <div className="vl-empty">No regions in this package.</div>}
+        <div className="vl-foot">{rows.length} {rows.length === 1 ? "region" : "regions"}</div>
       </div>
     </>
   );

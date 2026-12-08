@@ -2,6 +2,15 @@
 
 Year-based versions (YEAR.MINOR.PATCH), single source in `package.json`.
 
+## 2026.18.0 - 2026-12-08
+
+- All Apps Regions page redrawn after the portal:
+  - Columns: Name, Zones, Namespaces, Utilization (Used / Available) with CPU, Memory and Storage bars
+  - An expand button on each region opens the portal's panel: Resource usage; VM classes (paged); Storage classes with used / available; Infrastructure Policies; and one tab per zone with CPU limit / reserve and Memory limit / reserve
+  - Figures come from the zone and storage class records. The region record itself is masked for tenants, so its columns are gone
+  - Zones are shown inside the region panel; the separate Zones tab is removed, as in the portal
+- Namespaces columns as in the portal: Name, Project, Status, Region, VPC, CPU Utilization, Memory Utilization, Storage. The limits come from the namespace record; the used amounts are not in it and show "used not captured"
+
 ## 2026.17.1 - 2026-12-08
 
 - Nothing inferred: a value the package does not state explicitly shows "Not captured" (a dash only when the API returned it empty)
