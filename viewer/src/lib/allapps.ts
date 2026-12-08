@@ -252,7 +252,8 @@ export function classSizing(cfg: J | null | undefined): ClassSizing | undefined 
   };
   const zoneNames = zones.map((z) => str(z.name)).filter(Boolean);
   return {
-    zones: zoneNames.length && zoneNames.length === zones.length ? zoneNames.join(", ") : "All zones",
+    // zone names as the config lists them; anything else is not stated in the data
+    zones: zoneNames.length && zoneNames.length === zones.length ? zoneNames.join(", ") : NC_TEXT,
     cpuLimit: per("cpuLimit", fmtCpuQty),
     cpuReservation: per("cpuReservation", fmtCpuQty),
     memoryLimit: per("memoryLimit", fmtMemQty),

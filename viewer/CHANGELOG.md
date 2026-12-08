@@ -2,6 +2,16 @@
 
 Year-based versions (YEAR.MINOR.PATCH), single source in `package.json`.
 
+## 2026.17.1 - 2026-12-08
+
+- Nothing inferred: a value the package does not state explicitly shows "Not captured" (a dash only when the API returned it empty)
+  - VPCs > Transit gateway: only through the connectivity profile the VPC names; no region-default lookup
+  - Connectivity Profiles > VPCs: only VPCs that name the profile; "Not captured" when any VPC names no profile
+  - IP Address Blocks > Visibility: the API's value, refined to "Private - Transit Gateway" only by an explicit profile reference (no assumed "Private - VPC")
+  - VPCs > Namespaces: "Not captured" when the package holds no namespaces
+  - VPC Service Profiles > DHCP and Lease Time: "Not captured" when the profile has no DHCP configuration in the data
+  - Namespace Class > Zones: the zone names the config lists, else "Not captured" (no assumed "All zones")
+
 ## 2026.17.0 - 2026-12-08
 
 - Namespace Class page has the portal's sizing columns: Zones, CPU Limit, CPU Reservation, Memory Limit, Memory Reservation, Storage Classes, VM Classes. They come from the class config (collector 2026.9.0+); older packages show "Not captured"

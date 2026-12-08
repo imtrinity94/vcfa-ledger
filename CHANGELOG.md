@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.9.1 - 2026-12-08
+
+- A namespace class config is linked to its class only by an explicit class reference or owner reference; no matching by name
+
 ## 2026.9.0 - 2026-12-08
 
 - All Apps: exports namespace class configs (SupervisorNamespaceClassConfig: zones, CPU / memory limits and reservations, VM and storage classes) to `namespace-classes/configs/` and links each to its class by explicit reference, owner, or exact same name ("sized-by")

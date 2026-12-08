@@ -80,7 +80,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ToolName    = 'VCFA Ledger Collector'
-$ToolVersion = '2026.9.0'
+$ToolVersion = '2026.9.1'
 $FormatVersion = '1.0'
 
 # =====================================================================================
@@ -1256,14 +1256,13 @@ if ($IsAllApps) {
             }
             'vpc-security-group' { Add-AaLink $i 'vpc' (Find-Deep $i.Obj '(?i)^vpc(Name|Ref)?$') 'in-vpc' }
             'namespace-class-config' {
-                # the class it sizes: an explicit class reference or owner, else the class with exactly the same name
+                # the class it sizes: only an explicit class reference or owner (no matching by name)
                 $cn = Find-Deep (Get-P $i.Obj @('spec')) '(?i)namespaceClass(Name|Ref)?$'
                 if (-not $cn) {
                     $own = @(Get-P (Get-P $i.Obj @('metadata')) @('ownerReferences')) | Where-Object { $_ -and "$(Get-P $_ @('kind'))" -match '(?i)NamespaceClass$' } | Select-Object -First 1
                     if ($own) { $cn = "$(Get-P $own @('name'))" }
                 }
-                if (-not $cn) { $cn = $i.Name }
-                $cls = $aaIndex["namespace-class|$cn"]
+                $cls = if ($cn) { $aaIndex["namespace-class|$cn"] } else { $null }
                 if ($cls) {
                     Add-Link $cls.Key $i.Key 'sized-by'
                     # VM and storage classes the config offers count for the class too

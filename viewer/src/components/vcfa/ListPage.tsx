@@ -71,7 +71,7 @@ const toggle = (on: boolean) => (
 const truthy = (v: unknown): boolean => v === true || (typeof v === "string" && /^(true|on|enabled?)$/i.test(v)) || (!!v && typeof v === "object" && truthy((v as J).enabled ?? (v as J).enable));
 /** north-south (gateway) firewall of a security profile */
 const gwFirewall = (j: J) => truthy(pickSpec(j, /northsouth|gateway.?firewall|firewall.?(enabled|activation|enable)/i));
-const isDefaultProfile = (j: J) => truthy(pickSpec(j, /^(is)?default$/i)) || /default/i.test(str((metaOf(j).labels as J | undefined)?.["nsx.vmware.com/default"] ?? ""));
+const isDefaultProfile = (j: J) => truthy(pickSpec(j, /^(is)?default$/i)) || truthy((metaOf(j).labels as J | undefined)?.["nsx.vmware.com/default"]);
 /** VPCs a security profile is applied to: attachments that name the profile. */
 const attachedVpcs = (profile: string, l: Ledger | null) => {
   if (!l) return 0;
@@ -84,42 +84,28 @@ const ncCell = (v: string, aaKind = false) => (v === NC || (aaKind && v === "") 
 /** Names of the objects that link to this one with a given relation (e.g. namespaces using a VPC). */
 const linked = (o: LedgerObject, l: Ledger | null, rel: string) =>
   l ? o.in.filter((r) => r.rel === rel).map((r) => l.byKey.get(r.key)?.name ?? "").filter(Boolean).sort() : [];
-/** A VPC's transit gateway: through its connectivity profile, else the region's default (or only) transit gateway. */
-const vpcTransitGateway = (o: LedgerObject, j: J, l: Ledger | null): string => {
+/** A VPC's transit gateway, only through the connectivity profile the VPC names. Nothing is inferred. */
+const vpcTransitGateway = (o: LedgerObject, _j: J, l: Ledger | null): string => {
   if (!l) return "";
   for (const r of o.out) if (r.rel === "uses-connectivity-profile") {
     const cp = l.byKey.get(r.key);
     const t = cp?.out.find((x) => x.rel === "uses-transit-gateway");
     if (t) return l.byKey.get(t.key)?.name ?? "";
   }
-  const region = str(specOf(j).regionName);
-  const tgws = l.objects.filter((x) => x.type === "transit-gateway").map((x) => ({ x, sp: specOf((readJson(l, x.path) ?? {}) as J) }));
-  // no explicit link: the transit gateway the API flags as the default of the VPC's own region (NSX rule)
-  if (!region) return "";
-  const pick = tgws.find((t) => str(t.sp.regionName) === region && truthy(t.sp.isDefault ?? t.sp.default));
-  return pick ? `${pick.x.name} ${REGION_DEFAULT}` : "";
+  return "";
 };
 /**
- * VPCs using a connectivity profile: those naming it, plus, for the region's default profile,
- * the region's VPCs that name none (the VPC record leaves it out when it uses the default).
+ * VPCs that name this connectivity profile. When any VPC in the package names no profile, the list
+ * cannot be complete, so the result is undefined ("Not captured") rather than a guess.
  */
-const profileVpcs = (o: LedgerObject, j: J, l: Ledger | null): string[] => {
-  if (!l) return [];
-  const region = str(specOf(j).regionName);
-  const isDef = truthy(specOf(j).isDefault);
-  return l.objects
-    .filter((x) => x.type === "vpc")
-    .filter((x) => {
-      const sp = specOf((readJson(l, x.path) ?? {}) as J);
-      const named = str(sp.vpcConnectivityProfileName ?? sp.connectivityProfileName);
-      if (named) return named === o.name;
-      return isDef && !!region && str(sp.regionName) === region;
-    })
-    .map((x) => {
-      const sp = specOf((readJson(l, x.path) ?? {}) as J);
-      return str(sp.vpcConnectivityProfileName ?? sp.connectivityProfileName) ? x.name : `${x.name} ${REGION_DEFAULT}`;
-    })
-    .sort();
+const profileVpcs = (o: LedgerObject, l: Ledger | null): string[] | undefined => {
+  if (!l) return undefined;
+  const vpcs = l.objects.filter((x) => x.type === "vpc").map((x) => {
+    const sp = specOf((readJson(l, x.path) ?? {}) as J);
+    return { name: x.name, cp: str(sp.vpcConnectivityProfileName ?? sp.connectivityProfileName) };
+  });
+  if (vpcs.some((v) => !v.cp)) return undefined;
+  return vpcs.filter((v) => v.cp === o.name).map((v) => v.name).sort();
 };
 
 /** External / Private - VPC / Private - Transit Gateway, as the portal names IP block visibility. */
@@ -127,8 +113,8 @@ const blockVisibility = (o: LedgerObject, j: J, l: Ledger | null): string => {
   const v = str(specOf(j).visibility);
   if (!v) return NC;
   if (!/private/i.test(v)) return v;
-  if (!l || !l.objects.some((x) => x.type === "connectivity-profile")) return `${v} (profiles not captured)`;
-  return blockRefs(o, l, "connectivity-profile", /privateTGWIPBlockNames/).length ? "Private - Transit Gateway" : "Private - VPC";
+  // only an explicit reference in a connectivity profile makes it "Private - Transit Gateway"; otherwise the API's own value
+  return blockRefs(o, l, "connectivity-profile", /privateTGWIPBlockNames/).length ? "Private - Transit Gateway" : v;
 };
 /** Objects of a type whose spec lists this IP block under a matching key. */
 const blockRefs = (o: LedgerObject, l: Ledger | null, type: string, keyRe: RegExp): string[] => {
@@ -170,8 +156,6 @@ const advertised = (j: J): string => {
   return parts.join(", ") || "-";
 };
 
-/** Shown after a value the package does not state directly but that follows from an NSX default rule. */
-const REGION_DEFAULT = "(region default)";
 /** A namespace class's sizing from its class config, when the package has one. */
 const sizing = (o: LedgerObject, l?: Ledger | null) => {
   const r = l ? o.out.find((x) => x.rel === "sized-by") : undefined;
@@ -309,7 +293,8 @@ const AA_COLS: Partial<Record<Kind, Col[]>> = {
     { label: "Transit gateway", get: (o, j, l) => vpcTransitGateway(o, j, l ?? null) || NC },
     { label: "'Private - VPC' IPv4 CIDRs", get: (_o, j) => aa.join(specOf(j).privateIPs) },
     { label: "Default SNAT IP", get: (o, j, l) => orNC(pickStatus(j, /snat/i) ?? vpcSnatIp(o, l ?? null)) },
-    { label: "Namespaces", get: (o, _j, l) => linked(o, l ?? null, "uses-vpc").join(", ") || "-" },
+    // a dash only when the package holds namespaces and none uses this VPC
+    { label: "Namespaces", get: (o, _j, l) => (l && l.objects.some((x) => x.type === "namespace") ? linked(o, l, "uses-vpc").join(", ") || "-" : NC) },
     { label: "Status", get: (_o, j) => conditionStatus(j), render: (_o, j) => statusChip(conditionStatus(j)) },
   ],
   // the portal's Virtual Private Clouds > Connectivity Profiles columns
@@ -324,7 +309,7 @@ const AA_COLS: Partial<Record<Kind, Col[]>> = {
     { label: "Transit gateway", get: (_o, j) => orNC(specOf(j).transitGatewayName) },
     { label: "External IPv4 blocks", get: (_o, j) => orNC(specOf(j).externalIPBlockNames, (v) => aa.join(v)) },
     { label: "'Private - TGW' IPv4 blocks", get: (_o, j) => orNC(specOf(j).privateTGWIPBlockNames, (v) => aa.join(v)) },
-    { label: "VPCs", get: (o, j, l) => profileVpcs(o, j, l ?? null).join(", ") || "-" },
+    { label: "VPCs", get: (o, _j, l) => { const v = profileVpcs(o, l ?? null); return v === undefined ? NC : v.join(", ") || "-"; } },
   ],
   "transit-gateway": cciCols("transit-gateway", "Transit Subnets"),
   // the portal's IP Management > IP Address Blocks columns (IP blocks are organization-wide, so no project)
@@ -371,8 +356,8 @@ const AA_COLS: Partial<Record<Kind, Col[]>> = {
       </>
     ) },
     { label: "Region", get: (_o, j) => str(specOf(j).regionName) },
-    { label: "DHCP", get: (_o, j) => { const d = (specOf(j).dhcpConfig ?? {}) as J; return d.dhcpServerConfig ? (truthy(((d.dhcpServerConfig as J).advancedConfig as J | undefined)?.isDistributedDHCP) ? "Distributed DHCP server" : "DHCP server") : d.dhcpRelayConfig ? "DHCP relay" : "-"; } },
-    { label: "Lease Time", get: (_o, j) => { const t = Number(((specOf(j).dhcpConfig as J | undefined)?.dhcpServerConfig as J | undefined)?.leaseTime); return t ? `${t} s${t % 3600 === 0 ? ` (${t / 3600} h)` : ""}` : "-"; } },
+    { label: "DHCP", get: (_o, j) => { if (specOf(j).dhcpConfig === undefined) return NC; const d = (specOf(j).dhcpConfig ?? {}) as J; return d.dhcpServerConfig ? (truthy(((d.dhcpServerConfig as J).advancedConfig as J | undefined)?.isDistributedDHCP) ? "Distributed DHCP server" : "DHCP server") : d.dhcpRelayConfig ? "DHCP relay" : "-"; } },
+    { label: "Lease Time", get: (_o, j) => { if (specOf(j).dhcpConfig === undefined) return NC; const t = Number(((specOf(j).dhcpConfig as J | undefined)?.dhcpServerConfig as J | undefined)?.leaseTime); return t ? `${t} s${t % 3600 === 0 ? ` (${t / 3600} h)` : ""}` : "-"; } },
   ],
   "network-limit": cciCols("network-limit", "Limits"),
   "firewall-policy": [
