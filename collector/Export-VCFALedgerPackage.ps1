@@ -80,7 +80,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ToolName    = 'VCFA Ledger Collector'
-$ToolVersion = '2026.8.0'
+$ToolVersion = '2026.8.1'
 $FormatVersion = '1.0'
 
 # =====================================================================================
@@ -1040,7 +1040,8 @@ $CciKinds = @(
     @{ Re = '(?i)connectivityprofiles?$';                  Kind = 'connectivity-profile'; Cat = 'Connectivity profiles' }
     @{ Re = '(?i)transitgateways?$';                       Kind = 'transit-gateway';      Cat = 'Transit gateways' }
     @{ Re = '(?i)^ip(address)?blocks?$';                   Kind = 'ip-block';             Cat = 'IP blocks' }
-    @{ Re = '(?i)^ip.*quotas?$';                           Kind = 'ip-quota';             Cat = 'IP quotas' }
+    # the portal's IP Management > IP Quotas are the CCI's Limit objects (vpc.nsx.vmware.com 'limits')
+    @{ Re = '(?i)^ip.*quotas?$|^limits$';                  Kind = 'ip-quota';             Cat = 'IP quotas' }
     @{ Re = '(?i)^subnets$';                               Kind = 'subnet';               Cat = 'Subnets' }
     @{ Re = '(?i)^subnetsets$';                            Kind = 'subnet-set';           Cat = 'Subnet sets' }
     @{ Re = '(?i)^firewallpolicies$';                      Kind = 'firewall-policy';      Cat = 'Distributed firewall' }
@@ -1051,7 +1052,6 @@ $CciKinds = @(
     @{ Re = '(?i)staticroutes$';                           Kind = 'static-route';         Cat = 'Static routes' }
     @{ Re = '(?i)^gatewayconnections$';                    Kind = 'gateway-connection';   Cat = 'Gateway connections' }
     @{ Re = '(?i)^vpcserviceprofiles$';                    Kind = 'vpc-service-profile';  Cat = 'VPC service profiles' }
-    @{ Re = '(?i)^limits$';                                Kind = 'network-limit';        Cat = 'Network limits' }
     @{ Re = '(?i)^clusterpolicies$';                       Kind = 'k8s-policy';           Cat = 'Kubernetes policies' }
     @{ Re = '(?i)^projectroles$';                          Kind = 'project-role';         Cat = 'Project roles' }
     @{ Re = '(?i)^projectrolebindings$';                   Kind = 'project-role-binding'; Cat = 'Project role bindings' }

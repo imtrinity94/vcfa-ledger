@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.8.1 - 2026-12-08
+
+- All Apps: the CCI's `Limit` objects are exported as IP quotas (`networking/ip-quotas`), which is what the portal shows under IP Management > IP Quotas; they were "network limits" before
+
 ## 2026.8.0 - 2026-12-08
 
 - `-IncludeUtilization` (All Apps): records the organization's resource utilization at export time, per organization, project and supervisor namespace, in `utilization.json` (the numbers the portal shows on the Projects page). The Cloud Consumption Interface serves them as a `UtilizationMetricsRequest`, which is a POST that is only computed and answered; nothing is created or changed. Without the switch the collector stays GET-only

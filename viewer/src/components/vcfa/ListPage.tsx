@@ -55,6 +55,13 @@ const tagChips = (o: LedgerObject) => {
 const ACCOUNT_TYPES: Record<string, string> = { vsphere: "vCenter", nsxt: "NSX", nsxv: "NSX-V", vmc: "VMware Cloud on AWS", aws: "AWS", azure: "Azure", gcp: "GCP", vcf: "VCF" };
 
 // ---- All Apps (collector 2026.5.0+)
+/** First value in a CCI object's spec (searched two levels deep) whose key matches. */
+const pickSpec = (j: J, re: RegExp): unknown => {
+  const sp = specOf(j);
+  for (const [k, v] of Object.entries(sp)) if (re.test(k)) return v;
+  for (const v of Object.values(sp)) if (v && typeof v === "object" && !Array.isArray(v)) for (const [k2, v2] of Object.entries(v as J)) if (re.test(k2)) return v2;
+  return undefined;
+};
 /** Role names of a user or service account (roleEntityRefs on users, roles on service accounts, role on older ones). */
 const roleNames = (j: J): string[] => {
   const list = ((j.roles ?? j.roleEntityRefs) as J[] | undefined) ?? (j.role ? [j.role as J] : []);
@@ -146,7 +153,17 @@ const AA_COLS: Partial<Record<Kind, Col[]>> = {
   "connectivity-profile": cciCols("connectivity-profile", "Configuration"),
   "transit-gateway": cciCols("transit-gateway", "Transit Subnets"),
   "ip-block": cciCols("ip-block", "CIDR"),
-  "ip-quota": cciCols("ip-quota", "Configuration"),
+  // the portal's IP Management > IP Quotas columns; the CCI Limit spec is read by field name pattern
+  "ip-quota": [
+    { label: "Name", get: (o) => o.name },
+    { label: "Region", get: (_o, j) => str(specOf(j).regionName ?? pickSpec(j, /^region/i)) },
+    { label: "Visibility", get: (_o, j) => str(pickSpec(j, /visibility/i)) },
+    { label: "IP blocks", get: (_o, j) => aa.join(pickSpec(j, /ip.?blocks?(names?|refs?)?$/i)) || aa.names(pickSpec(j, /ip.?blocks?/i)) },
+    { label: "Number of single IPs", get: (_o, j) => str(pickSpec(j, /single.?ips?|ipaddresses|ipcount/i)) },
+    { label: "Number of CIDRs", get: (_o, j) => str(pickSpec(j, /cidrs?(count)?$|numberofcidrs|subnetcount/i)) },
+    { label: "Max size of subnet", get: (_o, j) => { const v = str(pickSpec(j, /max.*(subnet|cidr|prefix)|prefixlength|subnetsize/i)); return v && /^\d+$/.test(v) ? `/${v}` : v; } },
+    { label: "Associated with", get: (_o, j) => aa.join(pickSpec(j, /associat|appliedto|targets?/i)) || "--" },
+  ],
   subnet: cciCols("subnet", "Addresses"),
   "subnet-set": cciCols("subnet-set", "Addresses"),
   "nat-rule": cciCols("nat-rule", "Rule"),

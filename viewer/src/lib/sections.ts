@@ -284,7 +284,6 @@ const AA_SECTIONS: Section[] = [
             tabs: [
               { label: "IP Address Blocks", kind: "ip-block" },
               { label: "IP Quotas", kind: "ip-quota" },
-              { label: "Limits", kind: "network-limit", optional: true },
             ],
           },
         ],

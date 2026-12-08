@@ -249,7 +249,13 @@ export async function parseLedger(buf: ArrayBuffer, fileName: string): Promise<L
     }
   }
 
-  const objects: LedgerObject[] = manifest.objects.map((o) => ({ ...o, meta: o.meta ?? {}, folder: folderFor(o), out: [], in: [] }));
+  // collector 2026.6.0-2026.8.0 called the CCI's Limit objects "network-limit"; they are the portal's IP Quotas
+  for (const o of manifest.objects) if (o.type === ("network-limit" as Kind)) o.type = "ip-quota";
+  for (const r of manifest.links ?? []) {
+    if (r.from.startsWith("network-limit|")) r.from = "ip-quota|" + r.from.slice(14);
+    if (r.to.startsWith("network-limit|")) r.to = "ip-quota|" + r.to.slice(14);
+  }
+  const objects: LedgerObject[] = manifest.objects.map((o) => ({ ...o, key: o.key.startsWith("network-limit|") ? "ip-quota|" + o.key.slice(14) : o.key, meta: o.meta ?? {}, folder: folderFor(o), out: [], in: [] }));
   const byKey = new Map(objects.map((o) => [o.key, o]));
   for (const l of manifest.links) {
     const from = byKey.get(l.from);

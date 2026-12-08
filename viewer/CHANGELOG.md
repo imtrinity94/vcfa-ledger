@@ -2,6 +2,11 @@
 
 Year-based versions (YEAR.MINOR.PATCH), single source in `package.json`.
 
+## 2026.14.2 - 2026-12-08
+
+- All Apps, IP Management: two tabs as in the portal, IP Address Blocks and IP Quotas. The CCI's Limit objects are the portal's IP Quotas, so packages from collector 2026.6.0-2026.8.0 that listed them as "Network Limits" now show them under IP Quotas; the separate Limits tab is gone
+- IP Quotas list uses the portal's columns: Name, Region, Visibility, IP blocks, Number of single IPs, Number of CIDRs, Max size of subnet, Associated with
+
 ## 2026.14.1 - 2026-12-08
 
 - All Apps: gateway connections are called External Connections everywhere (object pages, overview tile, exported documentation), as in the portal
