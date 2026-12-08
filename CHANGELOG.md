@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026.7.0 - 2026-12-08
+
+- All Apps, Administer: integrations (`/iaas/api/integrations`), identity providers (OIDC, LDAP and SAML settings of the organization, `/api/admin/org/<org>/settings/oauth|ldap|federation`) and secrets (`/platform/api/secrets`)
+- Secrets are metadata only (name, scope / project, description, dates); values are never read. Passwords, client secrets, bind passwords, tokens and private keys are dropped from integrations and identity providers; endpoints such as `tokenEndpoint` stay
+
 ## 2026.6.2 - 2026-12-08
 
 - All Apps: property groups are no longer read (All Apps has none)

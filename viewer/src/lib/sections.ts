@@ -59,7 +59,10 @@ export type PageId =
   | "aa-roles"
   | "aa-service-accounts"
   | "aa-project-roles"
-  | "aa-project-role-bindings";
+  | "aa-project-role-bindings"
+  | "aa-integrations"
+  | "aa-identity-providers"
+  | "aa-secrets";
 
 export interface NavItem {
   page: PageId;
@@ -101,6 +104,8 @@ const I = {
   firewall: "M3 6h18v12H3zM3 10h18M3 14h18M9 6v4M15 10v4M9 14v4",
   access: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
   services: "M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4",
+  connect: "M8 12h8M5 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM19 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+  key: "M14 10a4 4 0 1 0-3.9 4.9L8 17v3h3v-2h2v-2l1.1-1.1A4 4 0 0 0 14 10zM15.5 8.5h.01",
   configure: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1",
 };
 
@@ -265,12 +270,21 @@ const AA_SECTIONS: Section[] = [
           { page: "aa-project-role-bindings", label: "Project Role Bindings", kind: "project-role-binding" },
         ],
       },
+      {
+        label: "Connections",
+        icon: I.connect,
+        items: [
+          { page: "aa-integrations", label: "Integrations", kind: "integration" },
+          { page: "aa-identity-providers", label: "Identity Providers", kind: "identity-provider" },
+        ],
+      },
+      { label: "Certificates & Secrets", icon: I.key, items: [{ page: "aa-secrets", label: "Secrets", kind: "secret" }] },
     ],
   },
 ];
 
 /** Pages that stay in the left navigation even when the package has nothing for them (All Apps hides empty extras). */
-const AA_ALWAYS = new Set<PageId>(["aa-catalog", "aa-blueprints", "aa-vm-images", "aa-content-libraries", "aa-vm-classes", "aa-storage-classes", "aa-projects", "aa-policies", "aa-regions", "aa-zones", "aa-namespaces", "aa-namespace-classes", "aa-subnets", "aa-vpcs", "aa-transit-gateways", "aa-ip-blocks", "aa-dfw", "aa-gfw", "aa-security-profiles", "aa-security-groups", "aa-users", "aa-groups", "aa-roles", "aa-service-accounts"]);
+const AA_ALWAYS = new Set<PageId>(["aa-catalog", "aa-blueprints", "aa-vm-images", "aa-content-libraries", "aa-vm-classes", "aa-storage-classes", "aa-projects", "aa-policies", "aa-regions", "aa-zones", "aa-namespaces", "aa-namespace-classes", "aa-subnets", "aa-vpcs", "aa-transit-gateways", "aa-ip-blocks", "aa-dfw", "aa-gfw", "aa-security-profiles", "aa-security-groups", "aa-users", "aa-groups", "aa-roles", "aa-service-accounts", "aa-integrations", "aa-identity-providers", "aa-secrets"]);
 
 let ACTIVE: Section[] = VM_SECTIONS;
 let ALL_APPS = false;

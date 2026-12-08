@@ -440,11 +440,16 @@ function PropertyGroupView({ o, l }: { o: LedgerObject; l: Ledger }) {
 }
 
 /** All Apps objects: the spec (CCI) or the tenant API fields as readable rows, plus status conditions. */
-function AllAppsView({ main }: { main: J | null }) {
+function AllAppsView({ main, kind }: { main: J | null; kind: string }) {
   const rows = detailRows(main);
   const conds = conditions(main);
   return (
     <>
+      {(kind === "secret" || kind === "identity-provider" || kind === "integration") && (
+        <p className="muted small" style={{ margin: "0 0 12px" }}>
+          {kind === "secret" ? "Metadata only: the collector never reads secret values." : "Passwords, client secrets, tokens and private keys are dropped by the collector."}
+        </p>
+      )}
       <Card title={isK8s(main) ? "Specification" : "Details"}>
         {rows.length ? (
           <dl className="kv">
@@ -527,7 +532,7 @@ export function ObjectView({ o, ledger, onNav }: { o: LedgerObject; ledger: Ledg
       );
       break;
     default:
-      body = <AllAppsView main={main} />;
+      body = <AllAppsView main={main} kind={o.type} />;
   }
   const desc = s(main?.description);
   return (

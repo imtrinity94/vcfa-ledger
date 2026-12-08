@@ -50,7 +50,10 @@ export type Kind =
   | "role"
   | "service-account"
   | "project-role"
-  | "project-role-binding";
+  | "project-role-binding"
+  | "integration"
+  | "identity-provider"
+  | "secret";
 
 export const KINDS: { kind: Kind; label: string; single: string }[] = [
   { kind: "template", label: "Cloud Templates", single: "Cloud Template" },
@@ -102,6 +105,9 @@ export const KINDS: { kind: Kind; label: string; single: string }[] = [
   { kind: "service-account", label: "Service Accounts", single: "Service Account" },
   { kind: "project-role", label: "Project Roles", single: "Project Role" },
   { kind: "project-role-binding", label: "Project Role Bindings", single: "Project Role Binding" },
+  { kind: "integration", label: "Integrations", single: "Integration" },
+  { kind: "identity-provider", label: "Identity Providers", single: "Identity Provider" },
+  { kind: "secret", label: "Secrets", single: "Secret" },
 ];
 
 export const kindLabel = (k: string) => KINDS.find((x) => x.kind === k)?.single ?? k;

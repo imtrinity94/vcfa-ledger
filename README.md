@@ -10,8 +10,8 @@ The project has two parts:
 
 | Part | Status | What it does |
 |---|---|---|
-| `collector/Export-VCFALedgerPackage.ps1` | 2026.6.2 | PowerShell 5.1 script. Logs into one VM Apps or All Apps org and writes a `.vcfapkg` package (read-only, GET calls only). |
-| `viewer/` | 2026.12.1 | Web app that opens a `.vcfapkg` in the browser, laid out like the VCF Automation UI (tabs, left nav, list pages, catalog, request forms, policy pages), read-only. |
+| `collector/Export-VCFALedgerPackage.ps1` | 2026.7.0 | PowerShell 5.1 script. Logs into one VM Apps or All Apps org and writes a `.vcfapkg` package (read-only, GET calls only). |
+| `viewer/` | 2026.13.0 | Web app that opens a `.vcfapkg` in the browser, laid out like the VCF Automation UI (tabs, left nav, list pages, catalog, request forms, policy pages), read-only. |
 
 ## Collector
 
@@ -53,6 +53,7 @@ For an All Apps org it skips the APIs All Apps doesn't have (ABX, content source
 - regions, zones, namespaces, VM classes, storage classes, content libraries and their items (`/cloudapi/v1`, falling back to `/cloudapi/vcf`)
 - namespace classes, VPCs, connectivity profiles, transit gateways, IP blocks and quotas, subnets, firewall policies, security profiles and groups, NAT rules, static routes, gateway connections, network limits, Kubernetes policies and project roles from the Cloud Consumption Interface (every API version is read; runtime objects such as instances and requests are skipped; other kinds are only counted, in `cciSummary`)
 - projects (full definition), users, groups, roles and service accounts (`/cloudapi/1.0.0`)
+- integrations, identity providers (OIDC, LDAP, SAML) and secrets: secret values are never read, and credentials, tokens and private keys are dropped
 
 Secrets, tokens, kubeconfigs and identity provider settings are never read, and password / secret / token fields are dropped from the access objects. Links found: zone / storage class / namespace / VPC → region, namespace → namespace class, VPC and project, VPC → connectivity profile → transit gateway, image → content library, namespace class → the VM classes, storage classes and libraries it offers, template → the VM classes, storage classes, images and namespace classes it names.
 

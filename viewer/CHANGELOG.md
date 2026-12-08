@@ -2,6 +2,10 @@
 
 Year-based versions (YEAR.MINOR.PATCH), single source in `package.json`.
 
+## 2026.13.0 - 2026-12-08
+
+- All Apps, Administer: Connections (Integrations, Identity Providers) and Certificates & Secrets (Secrets) pages, from collector 2026.7.0. Secret pages say plainly that values are never exported
+
 ## 2026.12.1 - 2026-12-08
 
 - All Apps layout: Property Groups removed from Build & Deploy > Content Hub (All Apps has none)

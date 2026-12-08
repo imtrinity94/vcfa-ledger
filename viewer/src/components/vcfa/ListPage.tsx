@@ -159,6 +159,32 @@ const AA_COLS: Partial<Record<Kind, Col[]>> = {
     { label: "Description", get: (_o, j) => str(j.description) },
     { label: "Read Only", get: (_o, j) => yn(j.readOnly) },
   ],
+  integration: [
+    { label: "Name", get: (o) => o.name },
+    { label: "Type", get: (_o, j) => str(j.integrationType) },
+    { label: "Endpoint", get: (o) => o.meta?.detail ? String(o.meta.detail).split(" / ").slice(1).join(" / ") : "" },
+    { label: "Description", get: (_o, j) => str(j.description) },
+  ],
+  "identity-provider": [
+    { label: "Protocol", get: (o) => o.name },
+    { label: "Status", get: (_o, j) => (j.enabled ? "Enabled" : "Not configured"), render: (_o, j) => statusChip(j.enabled ? "Enabled" : "Not configured") },
+    { label: "Issuer / Server", get: (_o, j) => {
+      const st = (j.settings ?? {}) as J;
+      const ldap = (st.customOrgLdapSettings ?? {}) as J;
+      return str(st.issuerId ?? st.samlSPEntityId ?? ldap.hostName ?? st.orgLdapMode);
+    } },
+    { label: "Client / Bind User", get: (_o, j) => {
+      const st = (j.settings ?? {}) as J;
+      return str(st.clientId ?? ((st.customOrgLdapSettings ?? {}) as J).userName);
+    } },
+  ],
+  secret: [
+    { label: "Name", get: (o) => o.name },
+    { label: "Scope", get: (o) => String(o.meta?.detail ?? "") },
+    { label: "Description", get: (_o, j) => str(j.description) },
+    { label: "Created", get: (_o, j) => fmt(j.createdAt) },
+    { label: "Updated", get: (_o, j) => fmt(j.updatedAt) },
+  ],
   "service-account": [
     { label: "Name", get: (o) => o.name },
     { label: "Role", get: (_o, j) => str((j.role as J | undefined)?.name) },

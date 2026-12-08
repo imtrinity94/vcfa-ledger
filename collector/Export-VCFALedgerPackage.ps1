@@ -67,7 +67,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ToolName    = 'VCFA Ledger Collector'
-$ToolVersion = '2026.6.2'
+$ToolVersion = '2026.7.0'
 $FormatVersion = '1.0'
 
 # =====================================================================================
@@ -259,6 +259,10 @@ function Invoke-Vcfa([string]$Path) {
         $cv = if ($script:Conn.CloudApiVersion) { $script:Conn.CloudApiVersion } else { '40.0' }
         $accept = "application/json;version=$cv"
     }
+    elseif ($Path.StartsWith('/api/')) {
+        $cv = if ($script:Conn.CloudApiVersion) { $script:Conn.CloudApiVersion } else { '40.0' }
+        $accept = "application/*+json;version=$cv"
+    }
     for ($attempt = 0; $attempt -lt 2; $attempt++) {
         try {
             return Invoke-RestMethod @wo -Method Get -Uri $uri `
@@ -411,6 +415,10 @@ function Test-Endpoint([string]$Path, [string]$Field) {
         $cv = if ($script:Conn.CloudApiVersion) { $script:Conn.CloudApiVersion } else { '40.0' }
         $accept = "application/json;version=$cv"
     }
+    elseif ($Path.StartsWith('/api/')) {
+        $cv = if ($script:Conn.CloudApiVersion) { $script:Conn.CloudApiVersion } else { '40.0' }
+        $accept = "application/*+json;version=$cv"
+    }
     try {
         $r = Invoke-WebRequest @wo -Method Get -Uri "$($script:Conn.Base)$Path" `
             -Headers @{ Authorization = "Bearer $($script:Conn.Token)"; Accept = $accept }
@@ -515,6 +523,9 @@ function Get-CciResources([string[]]$ProjectNames) {
     return , $out.ToArray()
 }
 
+# Property names never written to a package: credentials, tokens, private keys (endpoints like tokenEndpoint stay)
+$SecretPropRe = '(?i)password|passphrase|secret|privatekey|keyandcertificate|^kubeconfig$|^(access|refresh|bearer|api|auth|id)?token$|credentials?$'
+
 # Copy of an object without password / secret / token / private key fields (All Apps access objects)
 function Remove-SecretProps($Obj, [int]$Depth = 0) {
     if ($null -eq $Obj -or $Depth -gt 40) { return $Obj }
@@ -524,7 +535,7 @@ function Remove-SecretProps($Obj, [int]$Depth = 0) {
     }
     $o = [ordered]@{}
     foreach ($p in $Obj.PSObject.Properties) {
-        if ($p.Name -match '(?i)password|secret|token|privateKey$|^kubeconfig$') { continue }
+        if ($p.Name -match $SecretPropRe) { continue }
         $o[$p.Name] = Remove-SecretProps $p.Value ($Depth + 1)
     }
     return [pscustomobject]$o
@@ -848,6 +859,7 @@ if ($netProfiles.Count -gt 0) {
 # All Apps: regions, namespaces, classes, content libraries, networking (CCI), access
 $aaRegions = @(); $aaZones = @(); $aaNsSummaries = @(); $aaVmClasses = @(); $aaStorClasses = @()
 $aaLibraries = @(); $aaLibItems = @(); $aaUsers = @(); $aaGroups = @(); $aaRoles = @(); $aaSvcAccts = @()
+$aaIntegrations = @(); $aaSecrets = @(); $aaIdps = @()
 $aaCci = @(); $aaNsClasses = @()
 if ($IsAllApps) {
     $aaRegions     = Get-Section 'Regions'             '/cloudapi/v1/regions'               { Get-CloudList 'regions' }
@@ -865,6 +877,27 @@ if ($IsAllApps) {
     $aaGroups      = Get-Section 'Groups'              '/cloudapi/1.0.0/groups'
     $aaRoles       = Get-Section 'Roles'               '/cloudapi/1.0.0/roles'
     $aaSvcAccts    = Get-Section 'Service accounts'    '/cloudapi/1.0.0/serviceAccounts'
+    $aaIntegrations = Get-Section 'Integrations'       '/iaas/api/integrations'
+    # Secrets: metadata only. The API does not return values, and anything but these fields is dropped.
+    $aaSecrets     = Get-Section 'Secrets'             '/platform/api/secrets'
+    # Identity providers: OIDC, LDAP and SAML settings of the organization (credentials and keys dropped)
+    $aaIdps        = Get-Section 'Identity providers'  '/api/admin/org/{org}/settings/(oauth|ldap|federation)' {
+        $orgs = Get-All '/cloudapi/1.0.0/orgs'
+        $org = @($orgs | Where-Object { "$($_.name)" -eq $Organization }) | Select-Object -First 1
+        if (-not $org) { $org = @($orgs) | Select-Object -First 1 }
+        $uuid = if ($org) { ("$($org.id)" -split ':')[-1] } else { $null }
+        if (-not $uuid) { throw 'Organization not visible through /cloudapi/1.0.0/orgs' }
+        $names = @{ oauth = 'OpenID Connect (OIDC)'; ldap = 'LDAP'; federation = 'SAML' }
+        foreach ($k in @('oauth', 'ldap', 'federation')) {
+            try { $set = Invoke-Vcfa "/api/admin/org/$uuid/settings/$k" }
+            catch { if ((Get-StatusCode $_) -ne 404) { Add-Log 'Identity providers' "/api/admin/org/$uuid/settings/$k" 'FAILED' 0 (Get-ErrMsg $_) }; continue }
+            if ($null -eq $set) { continue }
+            $enabled = Get-P $set @('enabled')
+            if ($k -eq 'ldap') { $enabled = ("$(Get-P $set @('orgLdapMode'))" -notmatch '^(NONE|)$') }
+            if ($k -eq 'federation') { $enabled = [bool](Get-P $set @('enabled', 'samlMetadata', 'samlSPEntityId')) -and ("$(Get-P $set @('enabled'))" -ne 'False') }
+            [pscustomobject]@{ id = "idp-$k"; name = $names[$k]; protocol = $k; enabled = [bool]$enabled; settings = (Remove-SecretProps $set) }
+        }
+    }
     $projNamesForCci = @($projects | ForEach-Object { "$($_.name)"; "$($_.name)".ToLowerInvariant() } | Where-Object { $_ } | Select-Object -Unique)
     $aaCci         = Get-Section 'CCI resources'       '/cci/kubernetes/apis'               { Get-CciResources $projNamesForCci }
 }
@@ -1020,6 +1053,19 @@ if ($IsAllApps) {
     foreach ($o in $aaGroups)   { Add-InvX 'Groups' 'group' (Remove-SecretProps $o) (Get-P $o @('id', 'name')) (Get-P $o @('name', 'id')) $null "$(Get-P $o @('providerType'))" }
     foreach ($o in $aaRoles)    { Add-InvX 'Roles' 'role' $o (Get-P $o @('id', 'name')) (Get-P $o @('name', 'id')) $null "$(Get-P $o @('description'))" }
     foreach ($o in $aaSvcAccts) { Add-InvX 'Service accounts' 'service-account' (Remove-SecretProps $o) (Get-P $o @('id', 'name')) (Get-P $o @('name', 'id')) $null "$(Get-P $o @('status'))" }
+    foreach ($o in $aaIntegrations) {
+        $ep = Find-Deep (Get-P $o @('integrationProperties')) '(?i)^(hostName|url|endpoint|address|server)$'
+        Add-InvX 'Integrations' 'integration' (Remove-SecretProps $o) (Get-P $o @('id', 'name')) (Get-P $o @('name', 'id')) $null (@((Get-P $o @('integrationType')), $ep) | Where-Object { $_ }) -join ' / '
+    }
+    foreach ($o in $aaSecrets) {
+        $keep = [ordered]@{}
+        foreach ($f in @('id', 'name', 'description', 'projectId', 'orgId', 'orgScoped', 'projectIds', 'createdAt', 'updatedAt', 'createdBy', 'updatedBy')) {
+            if ($o.PSObject.Properties[$f]) { $keep[$f] = $o.$f }
+        }
+        $scope = if ((Get-P $o @('orgScoped')) -eq $true) { 'Organization' } else { Get-ProjName (Get-P $o @('projectId')) }
+        Add-InvX 'Secrets' 'secret' ([pscustomobject]$keep) (Get-P $o @('id', 'name')) (Get-P $o @('name', 'id')) $(if ((Get-P $o @('orgScoped')) -eq $true) { $null } else { Get-ProjName (Get-P $o @('projectId')) }) "$scope"
+    }
+    foreach ($o in $aaIdps) { Add-InvX 'Identity providers' 'identity-provider' $o $o.id $o.name $null $(if ($o.enabled) { 'Enabled' } else { 'Not configured' }) }
 }
 
 # =====================================================================================
@@ -1303,6 +1349,7 @@ $AllAppsFolders = @{
     'gateway-connection' = 'networking/gateway-connections'; 'vpc-service-profile' = 'networking/vpc-service-profiles'
     'network-limit' = 'networking/limits'; 'k8s-policy' = 'policies/kubernetes'
     'project-role' = 'access/project-roles'; 'project-role-binding' = 'access/project-role-bindings'
+    'integration' = 'connections/integrations'; 'identity-provider' = 'connections/identity-providers'; 'secret' = 'secrets'
 }
 $runtimeKeyFn = { param($r) $x = "$r".ToLowerInvariant(); foreach ($k in $abxExt.Keys) { if ($x.StartsWith($k)) { return $k } }; return $null }
 
