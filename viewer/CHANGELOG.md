@@ -2,6 +2,10 @@
 
 Year-based versions (YEAR.MINOR.PATCH), single source in `package.json`.
 
+## 2026.16.3 - 2026-12-08
+
+- Namespace page no longer shows a Utilization card: the per-namespace figures from the utilization API did not match the portal's namespace capacity. Project utilization is unchanged
+
 ## 2026.16.2 - 2026-12-08
 
 - Catalog item page shows the request form first, then the Solution (relationship) diagram and links

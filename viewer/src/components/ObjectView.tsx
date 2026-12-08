@@ -443,9 +443,10 @@ function PropertyGroupView({ o, l }: { o: LedgerObject; l: Ledger }) {
 function AllAppsView({ main, kind, name, ledger }: { main: J | null; kind: string; name: string; ledger: Ledger }) {
   const rows = detailRows(main);
   const conds = conditions(main);
-  // utilization at export time for a project or supervisor namespace (collector -IncludeUtilization)
-  const u = kind === "project" || kind === "namespace" ? readUtilization(ledger.files.get("utilization.json")) : null;
-  const ur = u ? (kind === "project" ? u.projects : u.namespaces).find((r) => r.name === name) : undefined;
+  // utilization at export time for a project (collector -IncludeUtilization). Not shown for supervisor
+  // namespaces: the API's per-namespace figures do not match what the portal shows for the namespace.
+  const u = kind === "project" ? readUtilization(ledger.files.get("utilization.json")) : null;
+  const ur = u ? u.projects.find((r) => r.name === name) : undefined;
   return (
     <>
       {ur && (
