@@ -67,7 +67,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ToolName    = 'VCFA Ledger Collector'
-$ToolVersion = '2026.6.1'
+$ToolVersion = '2026.6.2'
 $FormatVersion = '1.0'
 
 # =====================================================================================
@@ -817,7 +817,11 @@ $abxActions    = @()
 if (-not $IsAllApps) {
 $abxActions    = Get-Section 'ABX actions'         '/abx/api/resources/actions'
 }
+$propGroups    = @()
+if (-not $IsAllApps) {
+# All Apps has no property groups
 $propGroups    = Get-Section 'Property groups'     '/properties/api/property-groups'
+}
 if (-not $IsAllApps) {
 $customTypes   = Get-Section 'Custom resources'    '/form-service/api/custom/resource-types'
 $resActions    = Get-Section 'Resource actions'    '/form-service/api/custom/resource-actions'

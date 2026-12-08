@@ -182,7 +182,6 @@ const AA_SECTIONS: Section[] = [
         icon: I.library,
         items: [
           { page: "aa-blueprints", label: "Blueprint Design", kind: "template" },
-          { page: "aa-property-groups", label: "Property Groups", kind: "property-group" },
           { page: "aa-vm-images", label: "VM Images", kind: "content-library-item" },
           { page: "aa-content-libraries", label: "Content Libraries", kind: "content-library" },
         ],
@@ -271,7 +270,7 @@ const AA_SECTIONS: Section[] = [
 ];
 
 /** Pages that stay in the left navigation even when the package has nothing for them (All Apps hides empty extras). */
-const AA_ALWAYS = new Set<PageId>(["aa-catalog", "aa-blueprints", "aa-property-groups", "aa-vm-images", "aa-content-libraries", "aa-vm-classes", "aa-storage-classes", "aa-projects", "aa-policies", "aa-regions", "aa-zones", "aa-namespaces", "aa-namespace-classes", "aa-subnets", "aa-vpcs", "aa-transit-gateways", "aa-ip-blocks", "aa-dfw", "aa-gfw", "aa-security-profiles", "aa-security-groups", "aa-users", "aa-groups", "aa-roles", "aa-service-accounts"]);
+const AA_ALWAYS = new Set<PageId>(["aa-catalog", "aa-blueprints", "aa-vm-images", "aa-content-libraries", "aa-vm-classes", "aa-storage-classes", "aa-projects", "aa-policies", "aa-regions", "aa-zones", "aa-namespaces", "aa-namespace-classes", "aa-subnets", "aa-vpcs", "aa-transit-gateways", "aa-ip-blocks", "aa-dfw", "aa-gfw", "aa-security-profiles", "aa-security-groups", "aa-users", "aa-groups", "aa-roles", "aa-service-accounts"]);
 
 let ACTIVE: Section[] = VM_SECTIONS;
 let ALL_APPS = false;

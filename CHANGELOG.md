@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.6.2 - 2026-12-08
+
+- All Apps: property groups are no longer read (All Apps has none)
+
 ## 2026.6.1 - 2026-12-08
 
 - All Apps: a 403 from the Cloud Consumption Interface (its own Kubernetes access control, e.g. `catalogitemversions` not listable with the account's project role) is no longer reported as a failed call; the resource is marked `forbidden` in `cciSummary` instead

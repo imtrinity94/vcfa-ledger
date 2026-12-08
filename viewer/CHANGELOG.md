@@ -2,9 +2,13 @@
 
 Year-based versions (YEAR.MINOR.PATCH), single source in `package.json`.
 
+## 2026.12.1 - 2026-12-08
+
+- All Apps layout: Property Groups removed from Build & Deploy > Content Hub (All Apps has none)
+
 ## 2026.12.0 - 2026-12-08
 
-- **All Apps organizations.** A package from an All Apps org (collector 2026.5.0+) opens in the All Apps portal layout: Overview, Build & Deploy (Catalog; Content Hub: Blueprint Design, Property Groups, VM Images, Content Libraries; Services: VM Classes, Storage Classes), Manage & Govern (Projects, Policies, Regions and Zones, Namespaces, Namespace Class, Networking, Firewall) and Administer (Access Control: users, groups, roles, service accounts, project roles). VM Apps packages keep their layout
+- **All Apps organizations.** A package from an All Apps org (collector 2026.5.0+) opens in the All Apps portal layout: Overview, Build & Deploy (Catalog; Content Hub: Blueprint Design, VM Images, Content Libraries; Services: VM Classes, Storage Classes), Manage & Govern (Projects, Policies, Regions and Zones, Namespaces, Namespace Class, Networking, Firewall) and Administer (Access Control: users, groups, roles, service accounts, project roles). VM Apps packages keep their layout
 - List pages with the portal's columns (namespace class / VPC / zones of a namespace, VM class CPU and memory, zone and storage capacity, IP block CIDR and usage, user roles...), and object pages showing the specification as readable rows plus status conditions
 - Solution diagrams and references for namespace → VPC / namespace class / region / project, VPC → connectivity profile → transit gateway, image → content library, template → VM class / storage class / image
 - Overview tiles follow the organization type; nav entries the package has nothing for are hidden (All Apps)
