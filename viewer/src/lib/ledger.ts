@@ -45,6 +45,7 @@ export type Kind =
   | "security-profile"
   | "security-group"
   | "security-profile-attachment"
+  | "vpc-security-group"
   | "k8s-policy"
   | "user"
   | "group"
@@ -100,6 +101,7 @@ export const KINDS: { kind: Kind; label: string; single: string }[] = [
   { kind: "security-profile", label: "Security Profiles", single: "Security Profile" },
   { kind: "security-group", label: "Groups", single: "Group" },
   { kind: "security-profile-attachment", label: "Security Profile Attachments", single: "Security Profile Attachment" },
+  { kind: "vpc-security-group", label: "VPC Groups", single: "VPC Group" },
   { kind: "k8s-policy", label: "Kubernetes Policies", single: "Kubernetes Policy" },
   { kind: "user", label: "Users", single: "User" },
   { kind: "group", label: "User Groups", single: "User Group" },
@@ -253,11 +255,14 @@ export async function parseLedger(buf: ArrayBuffer, fileName: string): Promise<L
 
   // collector 2026.6.0-2026.8.0 called the CCI's Limit objects "network-limit"; they are the portal's IP Quotas
   for (const o of manifest.objects) if (o.type === ("network-limit" as Kind)) o.type = "ip-quota";
+  // collector 2026.6.0-2026.8.2 counted VPC-level groups with the organization's groups
+  for (const o of manifest.objects) if (o.type === "security-group" && /^VPCNetworkSecurityGroup$/i.test(String(o.meta?.kind ?? ""))) o.type = "vpc-security-group";
   for (const r of manifest.links ?? []) {
     if (r.from.startsWith("network-limit|")) r.from = "ip-quota|" + r.from.slice(14);
     if (r.to.startsWith("network-limit|")) r.to = "ip-quota|" + r.to.slice(14);
   }
-  const objects: LedgerObject[] = manifest.objects.map((o) => ({ ...o, key: o.key.startsWith("network-limit|") ? "ip-quota|" + o.key.slice(14) : o.key, meta: o.meta ?? {}, folder: folderFor(o), out: [], in: [] }));
+  const fixKey = (k: string, t: string) => (k.startsWith("network-limit|") ? "ip-quota|" + k.slice(14) : t === "vpc-security-group" && k.startsWith("security-group|") ? "vpc-security-group|" + k.slice(15) : k);
+  const objects: LedgerObject[] = manifest.objects.map((o) => ({ ...o, key: fixKey(o.key, o.type), meta: o.meta ?? {}, folder: folderFor(o), out: [], in: [] }));
   const byKey = new Map(objects.map((o) => [o.key, o]));
   for (const l of manifest.links) {
     const from = byKey.get(l.from);
@@ -330,6 +335,7 @@ export const REL_LABEL: Record<string, [string, string]> = {
   "uses-namespace-class": ["Uses namespace class", "Used by"],
   "uses-vpc": ["Uses VPC", "Used by namespace"],
   "uses-connectivity-profile": ["Uses connectivity profile", "Used by VPC"],
+  "in-vpc": ["In VPC", "VPC groups"],
   "uses-transit-gateway": ["Uses transit gateway", "Used by"],
   "uses-vm-class": ["Uses VM class", "Used by template"],
   "uses-storage-class": ["Uses storage class", "Used by template"],

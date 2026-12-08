@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.8.3 - 2026-12-08
+
+- All Apps: VPC-level security groups (`vpcnetworksecuritygroups`) are a type of their own, linked to their VPC, instead of being counted with the organization's groups (`networksecuritygroups`), which are what the portal shows under Firewall > Groups
+
 ## 2026.8.2 - 2026-12-08
 
 - All Apps: security profile attachments are exported (`firewall/security-profile-attachments`), so the viewer can show which VPCs each security profile is applied to

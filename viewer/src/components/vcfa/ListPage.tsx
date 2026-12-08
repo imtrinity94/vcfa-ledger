@@ -69,6 +69,30 @@ const attachedVpcs = (profile: string, l: Ledger | null) => {
   return l.objects.filter((x) => x.type === "security-profile-attachment" && JSON.stringify(readJson(l, x.path) ?? {}).includes(`"${profile}"`)).length;
 };
 
+/** Names of the objects that link to this one with a given relation (e.g. namespaces using a VPC). */
+const linked = (o: LedgerObject, l: Ledger | null, rel: string) =>
+  l ? o.in.filter((r) => r.rel === rel).map((r) => l.byKey.get(r.key)?.name ?? "").filter(Boolean).sort() : [];
+/** A VPC's transit gateway: through its connectivity profile, else the region's default (or only) transit gateway. */
+const vpcTransitGateway = (o: LedgerObject, j: J, l: Ledger | null): string => {
+  if (!l) return "";
+  for (const r of o.out) if (r.rel === "uses-connectivity-profile") {
+    const cp = l.byKey.get(r.key);
+    const t = cp?.out.find((x) => x.rel === "uses-transit-gateway");
+    if (t) return l.byKey.get(t.key)?.name ?? "";
+  }
+  const region = str(specOf(j).regionName);
+  const tgws = l.objects.filter((x) => x.type === "transit-gateway").map((x) => ({ x, sp: specOf((readJson(l, x.path) ?? {}) as J) }));
+  const inRegion = tgws.filter((t) => !region || !t.sp.regionName || str(t.sp.regionName) === region);
+  const pick = inRegion.find((t) => t.sp.isDefault === true || t.sp.default === true) ?? (inRegion.length === 1 ? inRegion[0] : undefined);
+  return pick?.x.name ?? "";
+};
+/** First value in a CCI object's status whose key matches. */
+const pickStatus = (j: J, re: RegExp): unknown => {
+  const st = (j.status ?? {}) as J;
+  for (const [k, v] of Object.entries(st)) if (re.test(k)) return v;
+  return undefined;
+};
+
 /** First value in a CCI object's spec (searched two levels deep) whose key matches. */
 const pickSpec = (j: J, re: RegExp): unknown => {
   const sp = specOf(j);
@@ -163,7 +187,16 @@ const AA_COLS: Partial<Record<Kind, Col[]>> = {
     { label: "Description", get: (_o, j) => str(specOf(j).description ?? j.description) },
     { label: "Created", get: cciCreated },
   ],
-  vpc: cciCols("vpc", "Private IPs"),
+  // the portal's Virtual Private Clouds > VPCs columns
+  vpc: [
+    { label: "Name", get: (o) => o.name },
+    { label: "Region", get: (_o, j) => str(specOf(j).regionName) },
+    { label: "Transit gateway", get: (o, j, l) => vpcTransitGateway(o, j, l ?? null) },
+    { label: "'Private - VPC' IPv4 CIDRs", get: (_o, j) => aa.join(specOf(j).privateIPs) },
+    { label: "Default SNAT IP", get: (_o, j) => str(pickStatus(j, /snat/i)) || "-" },
+    { label: "Namespaces", get: (o, _j, l) => linked(o, l ?? null, "uses-vpc").join(", ") || "-" },
+    { label: "Status", get: (_o, j) => conditionStatus(j), render: (_o, j) => statusChip(conditionStatus(j)) },
+  ],
   "connectivity-profile": cciCols("connectivity-profile", "Configuration"),
   "transit-gateway": cciCols("transit-gateway", "Transit Subnets"),
   "ip-block": cciCols("ip-block", "CIDR"),
@@ -786,6 +819,8 @@ export function pageCount(page: PageId, ledger: Ledger): number | undefined {
     }
     return s.size;
   }
-  const kinds = itemKinds(pageInfo(page).item);
+  const it = pageInfo(page).item;
+  // a tabbed page's badge counts its main (first) tab: "Virtual Private Clouds 1" means one VPC
+  const kinds = it.tabs ? [it.tabs[0].kind] : itemKinds(it);
   return kinds.length ? ledger.objects.filter((o) => (kinds as string[]).includes(o.type)).length : undefined;
 }

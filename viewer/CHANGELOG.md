@@ -2,6 +2,12 @@
 
 Year-based versions (YEAR.MINOR.PATCH), single source in `package.json`.
 
+## 2026.14.4 - 2026-12-08
+
+- All Apps, Firewall > Groups lists only the organization's groups, as the portal does. VPC-level groups are their own type (VPC Groups) and show on their VPC's page and diagram; packages from collector 2026.6.0-2026.8.2, which counted them as groups, are sorted the same way
+- Left-nav badge of a tabbed page counts its main tab only (Virtual Private Clouds 1 = one VPC, not VPCs plus connectivity profiles)
+- Virtual Private Clouds > VPCs uses the portal's columns: Name, Region, Transit gateway (through the connectivity profile, else the region's default transit gateway), 'Private - VPC' IPv4 CIDRs, Default SNAT IP (when the package has it), Namespaces, Status
+
 ## 2026.14.3 - 2026-12-08
 
 - All Apps, Firewall > Security Profiles: the portal's columns, Name with a Default chip, Security Strategy, Gateway Firewall Activation (read-only On / Off switch) and VPC Applied To (from security profile attachments, collector 2026.8.2+)

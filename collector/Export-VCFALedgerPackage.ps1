@@ -80,7 +80,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ToolName    = 'VCFA Ledger Collector'
-$ToolVersion = '2026.8.2'
+$ToolVersion = '2026.8.3'
 $FormatVersion = '1.0'
 
 # =====================================================================================
@@ -1049,7 +1049,9 @@ $CciKinds = @(
     @{ Re = '(?i)^securityprofiles$';                      Kind = 'security-profile';     Cat = 'Security profiles' }
     # which VPCs a security profile is applied to (the portal's "VPC Applied To")
     @{ Re = '(?i)^securityprofileattachments$';            Kind = 'security-profile-attachment'; Cat = 'Security profile attachments' }
-    @{ Re = '(?i)^(vpc)?networksecuritygroups$';           Kind = 'security-group';       Cat = 'Security groups' }
+    # org-level groups are the portal's Firewall > Groups; VPC-level groups belong to one VPC (shown on its page)
+    @{ Re = '(?i)^networksecuritygroups$';                 Kind = 'security-group';       Cat = 'Security groups' }
+    @{ Re = '(?i)^vpcnetworksecuritygroups$';              Kind = 'vpc-security-group';   Cat = 'VPC security groups' }
     @{ Re = '(?i)natrules$';                               Kind = 'nat-rule';             Cat = 'NAT rules' }
     @{ Re = '(?i)staticroutes$';                           Kind = 'static-route';         Cat = 'Static routes' }
     @{ Re = '(?i)^gatewayconnections$';                    Kind = 'gateway-connection';   Cat = 'Gateway connections' }
@@ -1248,6 +1250,7 @@ if ($IsAllApps) {
                 Add-AaLink $i 'transit-gateway' (Find-Deep $i.Obj '(?i)^transitGateway(Name|Ref)?$') 'uses-transit-gateway'
                 Add-AaLink $i 'region' (Find-Deep $i.Obj '(?i)^region(Name|Ref)?$') 'in-region'
             }
+            'vpc-security-group' { Add-AaLink $i 'vpc' (Find-Deep $i.Obj '(?i)^vpc(Name|Ref)?$') 'in-vpc' }
             'connectivity-profile' { Add-AaLink $i 'transit-gateway' (Find-Deep $i.Obj '(?i)^transitGateway(Name|Ref)?$') 'uses-transit-gateway' }
             'namespace-class' {
                 # VM classes, storage classes and content libraries a namespace class offers, by exact name in its JSON
@@ -1403,7 +1406,7 @@ $AllAppsFolders = @{
     'subnet' = 'networking/subnets'; 'subnet-set' = 'networking/subnet-sets'
     'firewall-policy' = 'firewall/distributed'; 'gateway-firewall-policy' = 'firewall/gateway'
     'security-profile' = 'firewall/security-profiles'; 'security-group' = 'firewall/groups'
-    'security-profile-attachment' = 'firewall/security-profile-attachments'
+    'security-profile-attachment' = 'firewall/security-profile-attachments'; 'vpc-security-group' = 'firewall/vpc-groups'
     'nat-rule' = 'networking/nat-rules'; 'static-route' = 'networking/static-routes'
     'gateway-connection' = 'networking/gateway-connections'; 'vpc-service-profile' = 'networking/vpc-service-profiles'
     'network-limit' = 'networking/limits'; 'k8s-policy' = 'policies/kubernetes'
