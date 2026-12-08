@@ -2,6 +2,10 @@
 
 Year-based versions (YEAR.MINOR.PATCH), single source in `package.json`.
 
+## 2026.18.3 - 2026-12-08
+
+- Firewall > Groups columns as in the portal: Name, Region, Compute Members, Status (the Project column is gone). Compute Members shows "Not captured" unless the record lists members, since NSX resolves them at run time
+
 ## 2026.18.2 - 2026-12-08
 
 - Blueprint (cloud template) page shows the YAML first, then the Solution diagram and links, as the catalog item page does with its form

@@ -454,6 +454,8 @@ const AA_COLS: Partial<Record<Kind, Col[]>> = {
     { label: "Gateway Firewall Activation", get: (_o, j) => (pickSpec(j, /northsouth|gateway.?firewall|firewall.?(enabled|activation|enable)/i) === undefined ? NC : gwFirewall(j) ? "On" : "Off"), render: (_o, j) => (pickSpec(j, /northsouth|gateway.?firewall|firewall.?(enabled|activation|enable)/i) === undefined ? ncCell(NC) : toggle(gwFirewall(j))) },
     { label: "VPC Applied To", get: (o, _j, l) => String(attachedVpcs(o.name, l ?? null)) },
   ],
+  // the portal's Firewall > Groups columns. Compute Members are resolved by NSX at run time (the
+  // portal's "View Members" link); the record holds them only when it lists IPs or criteria.
   "security-group": [
     { label: "Name", get: (o) => o.name, render: (o, j) => (
       <>
@@ -461,9 +463,9 @@ const AA_COLS: Partial<Record<Kind, Col[]>> = {
         {truthy(specOf(j).systemOwned) && <span className="vl-chip-default">System</span>}
       </>
     ) },
-    { label: "Project", get: (_o, j) => str(metaOf(j).namespace) || "-" },
-    { label: "Region", get: (_o, j) => str(specOf(j).regionName) },
-    { label: "Members", get: (_o, j) => groupMembers(j) },
+    { label: "Region", get: (_o, j) => orNC(specOf(j).regionName) },
+    { label: "Compute Members", get: (_o, j) => groupMembers(j) },
+    { label: "Status", get: (_o, j) => conditionStatus(j) || NC, render: (_o, j) => (conditionStatus(j) ? statusChip(conditionStatus(j)) : ncCell(NC)) },
   ],
   "vpc-security-group": [
     { label: "Name", get: (o) => o.name },
