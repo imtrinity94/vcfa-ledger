@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.5.1 - 2026-12-08
+
+- All Apps: when the account has no catalog admin rights (403 on `/catalog/api/admin/items`), catalog items are read from the consumer API (`/catalog/api/items`, the items the account is entitled to) instead of being skipped
+
 ## 2026.5.0 - 2026-12-08
 
 - **All Apps organizations.** After login the collector works out whether the org is VM Apps or All Apps (`-OrgType Auto|VMApps|AllApps` to override). The VM Apps export is unchanged

@@ -67,7 +67,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ToolName    = 'VCFA Ledger Collector'
-$ToolVersion = '2026.5.0'
+$ToolVersion = '2026.5.1'
 $FormatVersion = '1.0'
 
 # =====================================================================================
@@ -773,6 +773,11 @@ if ($projects.Count -eq 0) { $projects = Get-Section 'Projects (iaas)' '/iaas/ap
 $blueprints    = Get-Section 'Cloud templates'     '/blueprint/api/blueprints'
 $sources       = Get-Section 'Content sources'     '/catalog/api/admin/sources'
 $items         = Get-Section 'Catalog items'       '/catalog/api/admin/items'
+# All Apps: without catalog admin rights the admin API answers 403; the consumer API still lists
+# the items this account is entitled to
+if ($IsAllApps -and $items.Count -eq 0 -and @($script:Log | Where-Object { $_.endpoint -eq '/catalog/api/admin/items' -and $_.message -match '^HTTP 403' }).Count) {
+    $items     = Get-Section 'Catalog items (entitled)' '/catalog/api/items'
+}
 $policies      = Get-Section 'Policies'            '/policy/api/policies?expandDefinition=true'
 $subsAll       = Get-Section 'Subscriptions'       '/event-broker/api/subscriptions'
 $topics        = Get-Section 'Event topics'        '/event-broker/api/topics'
