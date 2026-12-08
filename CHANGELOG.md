@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.5.2 - 2026-12-08
+
+- All Apps: a `/cloudapi` list that rejects the paging parameters with 400 (seen on `/cloudapi/1.0.0/serviceAccounts`) is read again in one call without them
+
 ## 2026.5.1 - 2026-12-08
 
 - All Apps: when the account has no catalog admin rights (403 on `/catalog/api/admin/items`), catalog items are read from the consumer API (`/catalog/api/items`, the items the account is entitled to) instead of being skipped

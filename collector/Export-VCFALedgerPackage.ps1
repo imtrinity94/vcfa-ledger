@@ -67,7 +67,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ToolName    = 'VCFA Ledger Collector'
-$ToolVersion = '2026.5.1'
+$ToolVersion = '2026.5.2'
 $FormatVersion = '1.0'
 
 # =====================================================================================
@@ -296,7 +296,15 @@ function Get-All([string]$Path, [int]$PageSize = 200) {
     # /cloudapi (All Apps only): pages start at 1, at most 128 per page, stop on pageCount
     if ($Path.StartsWith('/cloudapi/')) {
         for ($i = 1; $i -le 500; $i++) {
-            $r = Invoke-Vcfa "$Path${sep}page=$i&pageSize=128"
+            try { $r = Invoke-Vcfa "$Path${sep}page=$i&pageSize=128" }
+            catch {
+                # some lists (e.g. serviceAccounts) reject the paging parameters: read them in one call
+                if ($i -eq 1 -and (Get-StatusCode $_) -eq 400) {
+                    foreach ($x in (Get-Items (Invoke-Vcfa $Path))) { $all.Add($x) }
+                    break
+                }
+                throw
+            }
             $batch = Get-Items $r
             foreach ($x in $batch) { $all.Add($x) }
             $pc = if ($r.PSObject.Properties['pageCount']) { [int]$r.pageCount } else { 0 }
