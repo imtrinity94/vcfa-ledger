@@ -67,7 +67,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ToolName    = 'VCFA Ledger Collector'
-$ToolVersion = '2026.7.0'
+$ToolVersion = '2026.7.1'
 $FormatVersion = '1.0'
 
 # =====================================================================================
@@ -877,7 +877,9 @@ if ($IsAllApps) {
     $aaGroups      = Get-Section 'Groups'              '/cloudapi/1.0.0/groups'
     $aaRoles       = Get-Section 'Roles'               '/cloudapi/1.0.0/roles'
     $aaSvcAccts    = Get-Section 'Service accounts'    '/cloudapi/1.0.0/serviceAccounts'
-    $aaIntegrations = Get-Section 'Integrations'       '/iaas/api/integrations'
+    # All Apps' provisioning service requires the IaaS apiVersion on this call
+    $iaasVer = if ($apiVersion) { "$apiVersion" } else { '2021-07-15' }
+    $aaIntegrations = Get-Section 'Integrations'       "/iaas/api/integrations?apiVersion=$iaasVer"
     # Secrets: metadata only. The API does not return values, and anything but these fields is dropped.
     $aaSecrets     = Get-Section 'Secrets'             '/platform/api/secrets'
     # Identity providers: OIDC, LDAP and SAML settings of the organization (credentials and keys dropped)

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.7.1 - 2026-12-08
+
+- All Apps: integrations are read with the IaaS `apiVersion` (the org's latest, or 2021-07-15), which All Apps requires (it answered 400 without it)
+
 ## 2026.7.0 - 2026-12-08
 
 - All Apps, Administer: integrations (`/iaas/api/integrations`), identity providers (OIDC, LDAP and SAML settings of the organization, `/api/admin/org/<org>/settings/oauth|ldap|federation`) and secrets (`/platform/api/secrets`)
