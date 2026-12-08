@@ -398,7 +398,7 @@
 @media (max-width: 600px) { .ex-list li { flex-direction: column; gap: 0; } }
 
 /* All Apps: portal-style Default chip and read-only On/Off switch */
-.vl-chip-default { display: inline-block; margin-left: 10px; padding: 1px 9px; border-radius: 10px; background: #485b6b; color: #fff; font-size: 11px; font-weight: 600; vertical-align: 1px; }
+.vl-chip-default { white-space: nowrap; display: inline-block; margin-left: 10px; padding: 1px 9px; border-radius: 10px; background: #485b6b; color: #fff; font-size: 11px; font-weight: 600; vertical-align: 1px; }
 .vl-toggle { display: inline-flex; align-items: center; gap: 8px; }
 .vl-toggle-track { width: 30px; height: 16px; border-radius: 8px; background: #565656; position: relative; display: inline-block; }
 .vl-toggle-dot { position: absolute; top: 3px; left: 3px; width: 10px; height: 10px; border-radius: 50%; background: #fff; }
@@ -424,3 +424,23 @@
 .vl-nc { color: var(--vx-help, #6a6a6a); font-style: italic; font-size: 12px; }
 .aa-stats.plain { flex-wrap: nowrap; gap: 18px; }
 .aa-stats.plain .aa-stat { min-width: 0; flex: 1; }
+/* All Apps DHCP Settings card */
+.aa-region { display: flex; align-items: center; gap: 14px; margin: 4px 0 16px; font-size: 13px; }
+.aa-region select { min-width: 150px; padding: 3px 6px; }
+.aa-dhcp { max-width: 900px; margin-bottom: 16px; }
+.aa-dhcp h3 { display: flex; align-items: baseline; gap: 14px; font-size: 18px; }
+.aa-kv { width: 100%; border-collapse: collapse; font-size: 13px; }
+.aa-kv th, .aa-kv td { border: 1px solid var(--vx-grid-line, #ddd); padding: 7px 12px; text-align: left; }
+.aa-kv th { width: 230px; background: var(--vx-grid-head, #fafafa); font-weight: 600; font-size: 12px; }
+.aa-dot::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: #62a420; }
+.aa-dot.off::before { background: #e12200; }
+.aa-intro h3 { margin: 0 0 6px; font-size: 18px; font-weight: 400; }
+.aa-intro p { margin: 0 0 4px; font-size: 13px; }
+.aa-usage { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; }
+.aa-usage-track { width: 60px; height: 6px; background: #e8e8e8; border-radius: 3px; overflow: hidden; display: inline-block; }
+.aa-usage-fill { display: block; height: 100%; background: #0072a3; }
+/* Distributed Firewall category ribbon, as in the portal */
+.aa-ribbon { display: flex; gap: 4px; margin: 4px 0 12px; }
+.aa-ribbon button { border: 0; background: #e8eef2; color: var(--vx-ink, #333); font-size: 11px; font-weight: 600; letter-spacing: .3px; padding: 9px 26px 9px 18px; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%); cursor: pointer; }
+.aa-ribbon button.on { background: #485b6b; color: #fff; }
+.aa-showdef { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--vx-help, #666); margin: 0 0 10px; }

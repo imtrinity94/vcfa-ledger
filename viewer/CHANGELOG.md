@@ -2,6 +2,16 @@
 
 Year-based versions (YEAR.MINOR.PATCH), single source in `package.json`.
 
+## 2026.16.0 - 2026-12-08
+
+- All Apps pages redrawn after the portal, from real data:
+  - Virtual Private Clouds > Connectivity Profiles: Name (Default chip), Region, Transit gateway, External IPv4 blocks, 'Private - TGW' IPv4 blocks, VPCs
+  - Virtual Private Clouds > DHCP Settings: region selector and the region's DHCP configuration card (server, DNS, lease time, NTP, relay), as in the portal
+  - Transit Gateways > External Connections: "Centralized Connections" heading and description; Name, Region, Remote Networks, Advertised IP Blocks, Connected Transit Gateways, SNAT, Status
+  - IP Management > IP Address Blocks: Name, Region, CIDRs/Ranges, Visibility (External / Private - VPC / Private - Transit Gateway), Applicable quotas, Connectivity Profiles, Overall Usage bar
+  - Firewall > Distributed Firewall: category ribbon (Environment, Application ...) and the category's policies. The region's system default section is not listed, as in the portal, and is behind a "Show system default sections" switch; the nav badge counts only listed policies
+- Default chips no longer wrap in narrow columns
+
 ## 2026.15.0 - 2026-12-08
 
 - All Apps, Projects page: the portal's Utilization (total CPU, memory, storage), Cost (to date this month) and Summary (projects, namespaces, policies, users) cards above the list, from `utilization.json` (collector `-IncludeUtilization`), labelled as recorded at export, not live. Project and namespace pages show their own utilization. Projects list uses the portal's columns: Name, Users and Groups, Namespaces, Description

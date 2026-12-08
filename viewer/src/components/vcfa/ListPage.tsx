@@ -98,6 +98,73 @@ const vpcTransitGateway = (o: LedgerObject, j: J, l: Ledger | null): string => {
   const pick = inRegion.find((t) => t.sp.isDefault === true || t.sp.default === true) ?? (inRegion.length === 1 ? inRegion[0] : undefined);
   return pick?.x.name ?? "";
 };
+/**
+ * VPCs using a connectivity profile: those naming it, plus, for the region's default profile,
+ * the region's VPCs that name none (the VPC record leaves it out when it uses the default).
+ */
+const profileVpcs = (o: LedgerObject, j: J, l: Ledger | null): string[] => {
+  if (!l) return [];
+  const region = str(specOf(j).regionName);
+  const isDef = truthy(specOf(j).isDefault);
+  return l.objects
+    .filter((x) => x.type === "vpc")
+    .filter((x) => {
+      const sp = specOf((readJson(l, x.path) ?? {}) as J);
+      const named = str(sp.vpcConnectivityProfileName ?? sp.connectivityProfileName);
+      if (named) return named === o.name;
+      return isDef && (!region || !sp.regionName || str(sp.regionName) === region);
+    })
+    .map((x) => x.name)
+    .sort();
+};
+
+/** External / Private - VPC / Private - Transit Gateway, as the portal names IP block visibility. */
+const blockVisibility = (o: LedgerObject, j: J, l: Ledger | null): string => {
+  const v = str(specOf(j).visibility);
+  if (!v) return NC;
+  if (!/private/i.test(v)) return v;
+  return blockRefs(o, l, "connectivity-profile", /privateTGWIPBlockNames/).length ? "Private - Transit Gateway" : "Private - VPC";
+};
+/** Objects of a type whose spec lists this IP block under a matching key. */
+const blockRefs = (o: LedgerObject, l: Ledger | null, type: string, keyRe: RegExp): string[] => {
+  if (!l) return [];
+  const out: string[] = [];
+  for (const x of l.objects) {
+    if (x.type !== type) continue;
+    const j = (readJson(l, x.path) ?? {}) as J;
+    const hit = (obj: unknown): boolean => {
+      if (!obj || typeof obj !== "object") return false;
+      for (const [k, v] of Object.entries(obj as J)) {
+        if (keyRe.test(k) && Array.isArray(v) && v.map(str).includes(o.name)) return true;
+        if (v && typeof v === "object" && !Array.isArray(v) && hit(v)) return true;
+      }
+      return false;
+    };
+    if (hit(specOf(j))) out.push(x.name);
+  }
+  return out.sort();
+};
+/** Usage bar like the portal's "Overall Usage" column. */
+const usageBar = (pct: unknown) => {
+  if (pct === undefined || pct === null || pct === "") return ncCell(NC);
+  const n = Math.max(0, Math.min(100, Number(pct)));
+  return (
+    <span className="aa-usage">
+      <span className="aa-usage-track"><span className="aa-usage-fill" style={{ width: `${Math.max(n, n > 0 ? 2 : 0)}%` }} /></span>
+      {n.toFixed(2)}%
+    </span>
+  );
+};
+
+/** "1 External (:external-ip-block-01)", plus "Private" when private networks are advertised. */
+const advertised = (j: J): string => {
+  const a = specOf(j).advertiseOutboundNetworks as J | undefined;
+  if (!a) return NC;
+  const ext = (a.allowExternalBlockNames as unknown[] | undefined) ?? [];
+  const parts = [ext.length ? `${ext.length} External (${aa.join(ext)})` : "", truthy(a.allowPrivate) ? "Private" : ""].filter(Boolean);
+  return parts.join(", ") || "-";
+};
+
 /** Default SNAT IP of a VPC from its IP address allocation (collector 2026.8.4+), when the package has one. */
 const vpcSnatIp = (o: LedgerObject, l: Ledger | null): string | undefined => {
   if (!l) return undefined;
@@ -223,9 +290,31 @@ const AA_COLS: Partial<Record<Kind, Col[]>> = {
     { label: "Namespaces", get: (o, _j, l) => linked(o, l ?? null, "uses-vpc").join(", ") || "-" },
     { label: "Status", get: (_o, j) => conditionStatus(j), render: (_o, j) => statusChip(conditionStatus(j)) },
   ],
-  "connectivity-profile": cciCols("connectivity-profile", "Configuration"),
+  // the portal's Virtual Private Clouds > Connectivity Profiles columns
+  "connectivity-profile": [
+    { label: "Name", get: (o) => o.name, render: (o, j) => (
+      <>
+        {o.name}
+        {truthy(specOf(j).isDefault) && <span className="vl-chip-default">Default</span>}
+      </>
+    ) },
+    { label: "Region", get: (_o, j) => orNC(specOf(j).regionName) },
+    { label: "Transit gateway", get: (_o, j) => orNC(specOf(j).transitGatewayName) },
+    { label: "External IPv4 blocks", get: (_o, j) => orNC(specOf(j).externalIPBlockNames, (v) => aa.join(v)) },
+    { label: "'Private - TGW' IPv4 blocks", get: (_o, j) => orNC(specOf(j).privateTGWIPBlockNames, (v) => aa.join(v)) },
+    { label: "VPCs", get: (o, j, l) => profileVpcs(o, j, l ?? null).join(", ") || "-" },
+  ],
   "transit-gateway": cciCols("transit-gateway", "Transit Subnets"),
-  "ip-block": cciCols("ip-block", "CIDR"),
+  // the portal's IP Management > IP Address Blocks columns (IP blocks are organization-wide, so no project)
+  "ip-block": [
+    { label: "Name", get: (o) => o.name },
+    { label: "Region", get: (_o, j) => orNC(specOf(j).regionName) },
+    { label: "CIDRs/Ranges", get: (_o, j) => orNC(specOf(j).cidrs ?? specOf(j).cidr, (v) => aa.join(v)) },
+    { label: "Visibility", get: (o, j, l) => blockVisibility(o, j, l ?? null) },
+    { label: "Applicable quotas", get: (o, j, l) => (blockVisibility(o, j, l ?? null) === "Private - VPC" ? "Not Applicable" : blockRefs(o, l ?? null, "ip-quota", /ipBlockNames/).join(", ") || "--") },
+    { label: "Connectivity Profiles", get: (o, j, l) => (blockVisibility(o, j, l ?? null) === "Private - VPC" ? "Not Applicable" : blockRefs(o, l ?? null, "connectivity-profile", /externalIPBlockNames|privateTGWIPBlockNames/).join(", ") || "--") },
+    { label: "Overall Usage", get: (_o, j) => orNC(((j.status ?? {}) as J).usagePercentage, (v) => `${Number(v).toFixed(2)}%`), render: (_o, j) => usageBar(((j.status ?? {}) as J).usagePercentage) },
+  ],
   // the portal's IP Management > IP Quotas columns; the CCI Limit spec is read by field name pattern
   "ip-quota": [
     { label: "Name", get: (o) => o.name },
@@ -241,12 +330,15 @@ const AA_COLS: Partial<Record<Kind, Col[]>> = {
   "subnet-set": cciCols("subnet-set", "Addresses"),
   "nat-rule": cciCols("nat-rule", "Rule"),
   "static-route": cciCols("static-route", "Route"),
+  // the portal's Transit Gateways > External Connections (Centralized Connections) columns
   "gateway-connection": [
     { label: "Name", get: (o) => o.name },
-    { label: "Region", get: (_o, j) => str(specOf(j).regionName) },
-    { label: "Advertised External Blocks", get: (_o, j) => aa.join(((specOf(j).advertiseOutboundNetworks ?? {}) as J).allowExternalBlockNames) || "-" },
-    { label: "Advertise Private", get: (_o, j) => (truthy(((specOf(j).advertiseOutboundNetworks ?? {}) as J).allowPrivate) ? "Yes" : "No") },
-    { label: "SNAT", get: (_o, j) => (truthy(((specOf(j).natConfig ?? {}) as J).enableSNAT) ? "Enabled" : "Disabled") },
+    { label: "Region", get: (_o, j) => orNC(specOf(j).regionName) },
+    { label: "Remote Networks", get: (_o, j) => orNC(pickSpec(j, /remote.?networks?|remote.?cidrs?/i), (v) => aa.join(v)) },
+    { label: "Advertised IP Blocks", get: (_o, j) => advertised(j) },
+    { label: "Connected Transit Gateways", get: (_o, j) => orNC(pickSpec(j, /transit.?gateways?(names?)?$/i), (v) => aa.join(v)) },
+    { label: "SNAT", get: (_o, j) => orNC(((specOf(j).natConfig ?? undefined) as J | undefined)?.enableSNAT, (v) => (truthy(v) ? "Enabled" : "Disabled")) },
+    { label: "Status", get: (_o, j) => conditionStatus(j), render: (_o, j) => statusChip(conditionStatus(j)) },
   ],
   // the portal's Virtual Private Clouds > DHCP Settings
   "vpc-service-profile": [
@@ -825,6 +917,7 @@ function ListPageInner({ page, ledger, onNav }: { page: PageId; ledger: Ledger; 
   if (page === "workflows" || page === "orch-workflows") return <VroWorkflows ledger={ledger} onNav={onNav} title="Workflows" />;
   if (item.tabs) return <TabbedList key={page} page={page} ledger={ledger} onNav={onNav} />;
   if (page === "aa-projects") return <AaProjects ledger={ledger} onNav={onNav} />;
+  if (page === "aa-dfw") return <DfwPage ledger={ledger} onNav={onNav} />;
   if (!item.kind) return null;
   return <ObjectList key={page} kind={item.kind} title={item.label === "Definitions" ? "Policy Definitions" : item.label === "IP Management" ? "IP Address Blocks" : item.label} ledger={ledger} onNav={onNav} />;
 }
@@ -878,6 +971,107 @@ function AaProjects({ ledger, onNav }: { ledger: Ledger; onNav: (k: string) => v
   );
 }
 
+/** Virtual Private Clouds > DHCP Settings, as the portal draws it: a region selector and the region's DHCP configuration. */
+function DhcpSettings({ ledger, onNav }: { ledger: Ledger; onNav: (k: string) => void }) {
+  const profiles = useMemo(
+    () => ledger.objects.filter((o) => o.type === "vpc-service-profile").map((o) => ({ o, j: (readJson(ledger, o.path) ?? {}) as J })).sort((a, b) => Number(truthy(specOf(b.j).isDefault)) - Number(truthy(specOf(a.j).isDefault))),
+    [ledger],
+  );
+  const regions = [...new Set(profiles.map((p) => str(specOf(p.j).regionName) || "-"))].sort();
+  const [region, setRegion] = useState(regions[0] ?? "");
+  if (!profiles.length) return <div className="vl-empty">This export has no DHCP settings.</div>;
+  const shown = profiles.filter((p) => (str(specOf(p.j).regionName) || "-") === region);
+  const yn = (on: boolean) => <span className={`aa-dot ${on ? "on" : "off"}`}>{on ? "Yes" : "No"}</span>;
+  const ips = (v: unknown) => (Array.isArray(v) && v.length ? aa.join(v) : "--");
+  return (
+    <>
+      <label className="aa-region">
+        <b>Select region</b>
+        <select value={region} onChange={(e) => setRegion(e.target.value)}>
+          {regions.map((r) => (
+            <option key={r}>{r}</option>
+          ))}
+        </select>
+      </label>
+      {shown.map(({ o, j }) => {
+        const d = (specOf(j).dhcpConfig ?? {}) as J;
+        const srv = d.dhcpServerConfig as J | undefined;
+        const relay = d.dhcpRelayConfig as J | undefined;
+        return (
+          <section key={o.key} className="aa-card aa-dhcp">
+            <h3>
+              {region}
+              {shown.length > 1 && <span className="muted small"> · {o.name}</span>}
+              <button className="vx-link small" onClick={() => onNav(o.key)}>Details</button>
+            </h3>
+            <table className="aa-kv">
+              <tbody>
+                <tr><th>Enable DHCP Server Config</th><td>{yn(!!srv)}</td></tr>
+                <tr><th>DNS Server IPs</th><td>{ips((srv?.dnsClientConfig as J | undefined)?.dnsServerIPs ?? srv?.dnsServerIPs ?? (d.dnsClientConfig as J | undefined)?.dnsServerIPs)}</td></tr>
+                <tr><th>Lease Time (Seconds)</th><td>{srv?.leaseTime !== undefined ? str(srv.leaseTime) : "--"}</td></tr>
+                <tr><th>NTP Server IPs</th><td>{ips(srv?.ntpServers ?? srv?.ntpServerIPs)}</td></tr>
+                <tr><th>Enable DHCP Relay Config</th><td>{yn(!!relay)}</td></tr>
+                {relay && <tr><th>DHCP Relay Server IPs</th><td>{ips(relay.dhcpServerAddresses ?? relay.serverAddresses)}</td></tr>}
+                {srv && <tr><th>Distributed DHCP</th><td>{yn(truthy((srv.advancedConfig as J | undefined)?.isDistributedDHCP))}</td></tr>}
+              </tbody>
+            </table>
+          </section>
+        );
+      })}
+    </>
+  );
+}
+
+/** A firewall section the system creates (the region's default layer-3 section); the portal does not list it. */
+const isDefaultSection = (j: J) => truthy(specOf(j).isDefault) || truthy(specOf(j).systemOwned);
+
+/** Firewall > Distributed Firewall as the portal draws it: category ribbon, then the policies of the selected category. */
+function DfwPage({ ledger, onNav }: { ledger: Ledger; onNav: (k: string) => void }) {
+  const all = useMemo(() => ledger.objects.filter((o) => o.type === "firewall-policy").map((o) => ({ o, j: (readJson(ledger, o.path) ?? {}) as J })), [ledger]);
+  const [showDefault, setShowDefault] = useState(false);
+  const list = all.filter((x) => showDefault || !isDefaultSection(x.j));
+  const hidden = all.filter((x) => isDefaultSection(x.j));
+  const cats = [...new Set(["Environment", ...list.map((x) => str(specOf(x.j).category) || "Application")])];
+  const [cat, setCat] = useState("Environment");
+  const cur = cats.includes(cat) ? cat : cats[0];
+  const rows = list.filter((x) => (str(specOf(x.j).category) || "Application") === cur).sort((a, b) => Number(specOf(a.j).priority ?? 0) - Number(specOf(b.j).priority ?? 0));
+  const cols = COLS["firewall-policy"]!;
+  return (
+    <>
+      <div className="vl-headbar">
+        <h2 className="vc-title">Distributed Firewall</h2>
+        <span className="vc-ro">Read-only</span>
+      </div>
+      <div className="aa-ribbon">
+        {cats.map((c) => (
+          <button key={c} className={c === cur ? "on" : ""} onClick={() => setCat(c)}>
+            {c.toUpperCase()} ({list.filter((x) => (str(specOf(x.j).category) || "Application") === c).length})
+          </button>
+        ))}
+      </div>
+      {hidden.length > 0 && (
+        <label className="aa-showdef">
+          <input type="checkbox" checked={showDefault} onChange={(e) => setShowDefault(e.target.checked)} /> Show system default sections ({hidden.length}), which the portal does not list
+        </label>
+      )}
+      <div className="vl-grid">
+        <div className="vl-row vl-head" style={{ gridTemplateColumns: `repeat(${cols.length}, minmax(0, 1fr))` }}>
+          {cols.map((c) => <span key={c.label} className="vl-sort">{c.label}</span>)}
+        </div>
+        {rows.map(({ o, j }) => (
+          <div key={o.key} className="vl-row vl-click" style={{ gridTemplateColumns: `repeat(${cols.length}, minmax(0, 1fr))` }} role="button" tabIndex={0} onClick={() => onNav(o.key)} onKeyDown={(e) => e.key === "Enter" && onNav(o.key)}>
+            {cols.map((c, i) => (
+              <span key={c.label} className={i === 0 ? "vl-name" : undefined}>{c.render ? c.render(o, j) : ncCell(c.get(o, j, ledger), true)}</span>
+            ))}
+          </div>
+        ))}
+        {!rows.length && <div className="vl-empty">No policies in this category.</div>}
+        <div className="vl-foot">{rows.length} {rows.length === 1 ? "policy" : "policies"}</div>
+      </div>
+    </>
+  );
+}
+
 const tabKey = (page: PageId) => `vcfa-ledger-tab-${page}`;
 
 /** A portal page with sub-tabs (Access Control: Users, Groups, Roles, Service Accounts ...), one object type per tab. */
@@ -915,7 +1109,17 @@ function TabbedList({ page, ledger, onNav }: { page: PageId; ledger: Ledger; onN
           </button>
         ))}
       </div>
-      {cur && <ObjectList key={cur.kind} kind={cur.kind} title={cur.label} ledger={ledger} onNav={onNav} embedded />}
+      {cur?.kind === "gateway-connection" && (
+        <div className="aa-intro">
+          <h3>Centralized Connections</h3>
+          <p className="muted">A Centralized Connection allows attaching multiple Transit Gateways. It provides connectivity to specified Remote Networks (or default gateway if 0.0.0.0/0) and advertises Subnets and IPs from Advertised IP Blocks.</p>
+        </div>
+      )}
+      {cur && cur.kind === "vpc-service-profile" ? (
+        <DhcpSettings ledger={ledger} onNav={onNav} />
+      ) : (
+        cur && <ObjectList key={cur.kind} kind={cur.kind} title={cur.label} ledger={ledger} onNav={onNav} embedded />
+      )}
     </>
   );
 }
@@ -940,6 +1144,7 @@ export function pageCount(page: PageId, ledger: Ledger): number | undefined {
     }
     return s.size;
   }
+  if (page === "aa-dfw") return ledger.objects.filter((o) => o.type === "firewall-policy" && !isDefaultSection((readJson(ledger, o.path) ?? {}) as J)).length;
   const it = pageInfo(page).item;
   // a tabbed page's badge counts its main (first) tab: "Virtual Private Clouds 1" means one VPC
   const kinds = it.tabs ? [it.tabs[0].kind] : itemKinds(it);
