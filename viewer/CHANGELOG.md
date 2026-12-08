@@ -2,6 +2,10 @@
 
 Year-based versions (YEAR.MINOR.PATCH), single source in `package.json`.
 
+## 2026.16.2 - 2026-12-08
+
+- Catalog item page shows the request form first, then the Solution (relationship) diagram and links
+
 ## 2026.16.1 - 2026-12-08
 
 - All Apps, Administer: Connections and Certificates & Secrets are left-nav groups with their pages under them, as in the portal (Connections > Integrations, Identity Providers; Certificates & Secrets > Secrets), instead of pages with sub-tabs
