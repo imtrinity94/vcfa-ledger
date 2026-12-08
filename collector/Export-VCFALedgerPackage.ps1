@@ -67,7 +67,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ToolName    = 'VCFA Ledger Collector'
-$ToolVersion = '2026.6.0'
+$ToolVersion = '2026.6.1'
 $FormatVersion = '1.0'
 
 # =====================================================================================
@@ -490,15 +490,25 @@ function Get-CciResources([string[]]$ProjectNames) {
             $nsd = [bool](Get-P $res @('namespaced'))
             $items = New-Object System.Collections.Generic.List[object]
             $done = $false
+            # 403 here is the CCI's own (Kubernetes) access control: the account's project role does not
+            # cover that resource. Not a failure: it is recorded as 'forbidden' in cciSummary.
+            $forbidden = $false
             try { foreach ($x in (Get-K8sList "/cci/kubernetes/apis/$gv/$rn")) { $items.Add($x) }; $done = $true }
-            catch { if (-not $nsd) { Add-Log 'CCI' "/cci/kubernetes/apis/$gv/$rn" 'FAILED' 0 (Get-ErrMsg $_) } }
+            catch {
+                if ((Get-StatusCode $_) -eq 403) { if (-not $nsd) { $forbidden = $true } }
+                elseif (-not $nsd) { Add-Log 'CCI' "/cci/kubernetes/apis/$gv/$rn" 'FAILED' 0 (Get-ErrMsg $_) }
+            }
             if (-not $done -and $nsd) {
                 foreach ($pn in $ProjectNames) {
                     try { foreach ($x in (Get-K8sList "/cci/kubernetes/apis/$gv/namespaces/$pn/$rn")) { $items.Add($x) } }
-                    catch { if ((Get-StatusCode $_) -ne 404) { Add-Log 'CCI' "/cci/kubernetes/apis/$gv/namespaces/$pn/$rn" 'FAILED' 0 (Get-ErrMsg $_) } }
+                    catch {
+                        $sc = Get-StatusCode $_
+                        if ($sc -eq 403) { $forbidden = $true }
+                        elseif ($sc -ne 404) { Add-Log 'CCI' "/cci/kubernetes/apis/$gv/namespaces/$pn/$rn" 'FAILED' 0 (Get-ErrMsg $_) }
+                    }
                 }
             }
-            $out.Add([pscustomobject]@{ groupVersion = $gv; resource = $rn; kind = $kind; namespaced = $nsd; items = $items.ToArray() })
+            $out.Add([pscustomobject]@{ groupVersion = $gv; resource = $rn; kind = $kind; namespaced = $nsd; items = $items.ToArray(); forbidden = ($forbidden -and $items.Count -eq 0) })
         }
         }
     }
@@ -976,7 +986,7 @@ if ($IsAllApps) {
     foreach ($grp in $aaCci) {
         $map = $null
         foreach ($k in $CciKinds) { if ("$($grp.kind)" -match $k.Re -or "$($grp.resource)" -match $k.Re) { $map = $k; break } }
-        $cciSummary.Add([ordered]@{ groupVersion = $grp.groupVersion; resource = $grp.resource; kind = $grp.kind; count = @($grp.items).Count; exported = [bool]$map })
+        $cciSummary.Add([ordered]@{ groupVersion = $grp.groupVersion; resource = $grp.resource; kind = $grp.kind; count = @($grp.items).Count; exported = [bool]$map; forbidden = [bool]$grp.forbidden })
         if (-not $map) { continue }
         foreach ($o in @($grp.items)) {
             $md = Get-P $o @('metadata')

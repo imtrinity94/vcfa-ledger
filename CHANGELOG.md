@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.6.1 - 2026-12-08
+
+- All Apps: a 403 from the Cloud Consumption Interface (its own Kubernetes access control, e.g. `catalogitemversions` not listable with the account's project role) is no longer reported as a failed call; the resource is marked `forbidden` in `cciSummary` instead
+
 ## 2026.6.0 - 2026-12-08
 
 - All Apps, based on the first lab run: the VM Apps-only design APIs (content sources, admin catalog, subscriptions, event topics, custom resources, resource actions) are no longer called for an All Apps org, where they answer 403; catalog items come from the consumer catalog API
