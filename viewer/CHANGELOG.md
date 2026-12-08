@@ -2,6 +2,10 @@
 
 Year-based versions (YEAR.MINOR.PATCH), single source in `package.json`.
 
+## 2026.14.1 - 2026-12-08
+
+- All Apps: gateway connections are called External Connections everywhere (object pages, overview tile, exported documentation), as in the portal
+
 ## 2026.14.0 - 2026-12-08
 
 - All Apps pages use the portal's sub-tabs instead of one left-nav entry per object type: Access Control (Users, Groups, Roles, Service Accounts), Connections (Integrations, Identity Providers), Certificates & Secrets (Secrets), Policies, Regions (Regions, Zones), Virtual Private Clouds (VPCs, Connectivity Profiles), Transit Gateways (Transit Gateways, External Connections) and IP Management (IP Address Blocks, IP Quotas). Extra types the portal has no tab for (project roles, NAT rules, static routes, limits ...) get a tab only when the package has some

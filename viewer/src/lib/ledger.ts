@@ -91,7 +91,7 @@ export const KINDS: { kind: Kind; label: string; single: string }[] = [
   { kind: "subnet-set", label: "Subnet Sets", single: "Subnet Set" },
   { kind: "nat-rule", label: "NAT Rules", single: "NAT Rule" },
   { kind: "static-route", label: "Static Routes", single: "Static Route" },
-  { kind: "gateway-connection", label: "Gateway Connections", single: "Gateway Connection" },
+  { kind: "gateway-connection", label: "External Connections", single: "External Connection" },
   { kind: "vpc-service-profile", label: "VPC Service Profiles", single: "VPC Service Profile" },
   { kind: "network-limit", label: "Network Limits", single: "Network Limit" },
   { kind: "firewall-policy", label: "Distributed Firewall", single: "Distributed Firewall Policy" },
