@@ -7,7 +7,7 @@ import { ItemIcon } from "./vcfa/Catalog";
 import { RequestForm } from "./vcfa/RequestForm";
 import { InfraView } from "./vcfa/Infra";
 import { WorkflowView } from "./vcfa/Workflow";
-import { conditions, detailRows, fmtCost, fmtCpu, fmtGb, isK8s, readUtilization } from "../lib/allapps";
+import { classSizing, conditions, detailRows, fmtCost, fmtCpu, fmtGb, isK8s, readUtilization } from "../lib/allapps";
 import { component, kindLabel, langFor, policyTypeLabel, readJson, relLabel, shortId, vroStatus, type Ledger, type LedgerObject, type Ref } from "../lib/ledger";
 
 type J = Record<string, unknown>;
@@ -447,8 +447,35 @@ function AllAppsView({ main, kind, name, ledger }: { main: J | null; kind: strin
   // namespaces: the API's per-namespace figures do not match what the portal shows for the namespace.
   const u = kind === "project" ? readUtilization(ledger.files.get("utilization.json")) : null;
   const ur = u ? u.projects.find((r) => r.name === name) : undefined;
+  // a namespace class's sizing, from its class config (collector 2026.9.0+)
+  const self = kind === "namespace-class" ? ledger.objects.find((x) => x.type === kind && x.name === name) : undefined;
+  const cfgRef = self?.out.find((r) => r.rel === "sized-by");
+  const cfg = cfgRef ? ledger.byKey.get(cfgRef.key) : undefined;
+  const sz = cfg ? classSizing(readJson(ledger, cfg.path) as J | null) : undefined;
   return (
     <>
+      {kind === "namespace-class" && (
+        <Card title="Sizing" extra={<span className="muted small">{cfg ? `from class config ${cfg.name}` : "class config not in this package"}</span>}>
+          <dl className="kv">
+            {(
+              [
+                ["Zones", sz?.zones],
+                ["CPU Limit", sz?.cpuLimit],
+                ["CPU Reservation", sz?.cpuReservation],
+                ["Memory Limit", sz?.memoryLimit],
+                ["Memory Reservation", sz?.memoryReservation],
+                ["Storage Classes", sz?.storageClasses],
+                ["VM Classes", sz?.vmClasses],
+              ] as [string, unknown][]
+            ).map(([k, v]) => (
+              <Frag key={k}>
+                <dt>{k}</dt>
+                <dd>{v === undefined || v === null ? <span className="vl-nc">Not captured</span> : String(v)}</dd>
+              </Frag>
+            ))}
+          </dl>
+        </Card>
+      )}
       {ur && (
         <Card title="Utilization" extra={<span className="muted small">{u?.capturedAt ? `at export, ${new Date(u.capturedAt).toLocaleString()}` : "at export"}</span>}>
           <div className="aa-stats">

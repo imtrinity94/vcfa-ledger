@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026.9.0 - 2026-12-08
+
+- All Apps: exports namespace class configs (SupervisorNamespaceClassConfig: zones, CPU / memory limits and reservations, VM and storage classes) to `namespace-classes/configs/` and links each to its class by explicit reference, owner, or exact same name ("sized-by")
+- VM Apps output unchanged (mock regression diff)
+
 ## 2026.8.4 - 2026-12-08
 
 - All Apps: VPC IP address allocations are exported (`networking/vpc-ip-allocations`), for the VPC's default SNAT IP

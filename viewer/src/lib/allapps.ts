@@ -198,3 +198,67 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 export const fmtCpu = (ghz?: number) => (ghz === undefined || isNaN(ghz) ? "-" : ghz < 1 ? `${Math.round(ghz * 1000)} MHz` : `${r2(ghz)} GHz`);
 export const fmtGb = (gb?: number) => (gb === undefined || isNaN(gb) ? "-" : `${r2(gb).toFixed(2)} GB`);
 export const fmtCost = (v?: number, cur?: string) => (v === undefined || isNaN(v) ? "-" : `${!cur || cur === "USD" ? "$" : cur + " "}${v.toFixed(2)}`);
+
+// ---- Namespace class sizing (SupervisorNamespaceClassConfig, collector 2026.9.0+)
+/** CPU quantity as the portal writes it: "40000M" (MHz) -> "40 GHz"; zero or empty -> "-". */
+export function fmtCpuQty(v: unknown): string {
+  const s = str(v).trim();
+  if (!s) return "-";
+  const m = /^([\d.]+)\s*(M|MHz|G|GHz|k|K)?$/.exec(s);
+  if (!m) return s;
+  let mhz = Number(m[1]);
+  if (/^G/.test(m[2] ?? "")) mhz *= 1000;
+  if (/^k/i.test(m[2] ?? "")) mhz /= 1000;
+  if (!mhz) return "-";
+  return mhz >= 1000 ? `${r2(mhz / 1000)} GHz` : `${r2(mhz)} MHz`;
+}
+/** Memory / storage quantity as the portal writes it: "40000Mi" -> "39.06 GB" (binary); zero or empty -> "-". */
+export function fmtMemQty(v: unknown): string {
+  const s = str(v).trim();
+  if (!s) return "-";
+  const m = /^([\d.]+)\s*(Ki|Mi|Gi|Ti|K|M|G|T)?$/.exec(s);
+  if (!m) return s;
+  const mult: Record<string, number> = { Ki: 1 / 1048576, Mi: 1 / 1024, Gi: 1, Ti: 1024, K: 1e3 / 1073741824, M: 1e6 / 1073741824, G: 1e9 / 1073741824, T: 1e12 / 1073741824 };
+  const n = Number(m[1]);
+  // a bare number is bytes
+  const gb = m[2] ? n * mult[m[2]] : n / 1073741824;
+  return gb ? `${r2(gb).toFixed(2)} GB` : "-";
+}
+export interface ClassSizing {
+  zones: string;
+  cpuLimit: string;
+  cpuReservation: string;
+  memoryLimit: string;
+  memoryReservation: string;
+  storageClasses?: number;
+  vmClasses?: number;
+}
+/**
+ * The portal's Namespace Class columns from a class config. Undefined when the config does not
+ * hold the sizing in a shape we know, so the caller shows "Not captured" rather than a dash.
+ */
+export function classSizing(cfg: J | null | undefined): ClassSizing | undefined {
+  if (!cfg) return undefined;
+  const sp = specOf(cfg);
+  const zones = (Array.isArray(sp.zones) ? sp.zones : []) as J[];
+  // the limits sit on each zone entry, or on the spec itself
+  const src: J[] = zones.length ? zones : [sp];
+  const known = src.some((z) => ["cpuLimit", "cpuReservation", "memoryLimit", "memoryReservation"].some((k) => k in z));
+  if (!known && !Array.isArray(sp.vmClasses) && !Array.isArray(sp.storageClasses)) return undefined;
+  const per = (k: string, f: (v: unknown) => string) => {
+    if (!known) return NC_TEXT;
+    const vals = [...new Set(src.map((z) => f(z[k])))];
+    return vals.length === 1 ? vals[0] : src.map((z) => `${str(z.name) || "zone"}: ${f(z[k])}`).join(", ");
+  };
+  const zoneNames = zones.map((z) => str(z.name)).filter(Boolean);
+  return {
+    zones: zoneNames.length && zoneNames.length === zones.length ? zoneNames.join(", ") : "All zones",
+    cpuLimit: per("cpuLimit", fmtCpuQty),
+    cpuReservation: per("cpuReservation", fmtCpuQty),
+    memoryLimit: per("memoryLimit", fmtMemQty),
+    memoryReservation: per("memoryReservation", fmtMemQty),
+    storageClasses: Array.isArray(sp.storageClasses) ? sp.storageClasses.length : undefined,
+    vmClasses: Array.isArray(sp.vmClasses) ? sp.vmClasses.length : undefined,
+  };
+}
+const NC_TEXT = "Not captured";

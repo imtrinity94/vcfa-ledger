@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { policyTypeLabel, readJson, relLabel, vroStatus, type Ledger, type LedgerObject, type Kind } from "../../lib/ledger";
 import { itemKinds, pageInfo, type PageId } from "../../lib/sections";
 import { ItemIcon } from "./Catalog";
-import { aa, cciSummary, conditionStatus, detailRows, fmtCost, fmtCpu, fmtGb, metaOf, readUtilization, specOf } from "../../lib/allapps";
+import { aa, cciSummary, classSizing, conditionStatus, detailRows, fmtCost, fmtCpu, fmtGb, metaOf, readUtilization, specOf } from "../../lib/allapps";
 
 /**
  * VCF Automation style list pages (Clarity datagrid): one per left-nav entry.
@@ -94,9 +94,10 @@ const vpcTransitGateway = (o: LedgerObject, j: J, l: Ledger | null): string => {
   }
   const region = str(specOf(j).regionName);
   const tgws = l.objects.filter((x) => x.type === "transit-gateway").map((x) => ({ x, sp: specOf((readJson(l, x.path) ?? {}) as J) }));
-  const inRegion = tgws.filter((t) => !region || !t.sp.regionName || str(t.sp.regionName) === region);
-  const pick = inRegion.find((t) => t.sp.isDefault === true || t.sp.default === true) ?? (inRegion.length === 1 ? inRegion[0] : undefined);
-  return pick?.x.name ?? "";
+  // no explicit link: the transit gateway the API flags as the default of the VPC's own region (NSX rule)
+  if (!region) return "";
+  const pick = tgws.find((t) => str(t.sp.regionName) === region && truthy(t.sp.isDefault ?? t.sp.default));
+  return pick ? `${pick.x.name} ${REGION_DEFAULT}` : "";
 };
 /**
  * VPCs using a connectivity profile: those naming it, plus, for the region's default profile,
@@ -112,9 +113,12 @@ const profileVpcs = (o: LedgerObject, j: J, l: Ledger | null): string[] => {
       const sp = specOf((readJson(l, x.path) ?? {}) as J);
       const named = str(sp.vpcConnectivityProfileName ?? sp.connectivityProfileName);
       if (named) return named === o.name;
-      return isDef && (!region || !sp.regionName || str(sp.regionName) === region);
+      return isDef && !!region && str(sp.regionName) === region;
     })
-    .map((x) => x.name)
+    .map((x) => {
+      const sp = specOf((readJson(l, x.path) ?? {}) as J);
+      return str(sp.vpcConnectivityProfileName ?? sp.connectivityProfileName) ? x.name : `${x.name} ${REGION_DEFAULT}`;
+    })
     .sort();
 };
 
@@ -123,6 +127,7 @@ const blockVisibility = (o: LedgerObject, j: J, l: Ledger | null): string => {
   const v = str(specOf(j).visibility);
   if (!v) return NC;
   if (!/private/i.test(v)) return v;
+  if (!l || !l.objects.some((x) => x.type === "connectivity-profile")) return `${v} (profiles not captured)`;
   return blockRefs(o, l, "connectivity-profile", /privateTGWIPBlockNames/).length ? "Private - Transit Gateway" : "Private - VPC";
 };
 /** Objects of a type whose spec lists this IP block under a matching key. */
@@ -165,13 +170,23 @@ const advertised = (j: J): string => {
   return parts.join(", ") || "-";
 };
 
+/** Shown after a value the package does not state directly but that follows from an NSX default rule. */
+const REGION_DEFAULT = "(region default)";
+/** A namespace class's sizing from its class config, when the package has one. */
+const sizing = (o: LedgerObject, l?: Ledger | null) => {
+  const r = l ? o.out.find((x) => x.rel === "sized-by") : undefined;
+  const c = r && l ? l.byKey.get(r.key) : undefined;
+  return c && l ? classSizing((readJson(l, c.path) ?? null) as J | null) : undefined;
+};
+
 /** Default SNAT IP of a VPC from its IP address allocation (collector 2026.8.4+), when the package has one. */
 const vpcSnatIp = (o: LedgerObject, l: Ledger | null): string | undefined => {
   if (!l) return undefined;
   for (const x of l.objects) {
     if (x.type !== "vpc-ip-allocation") continue;
     const j = (readJson(l, x.path) ?? {}) as J;
-    if (str(specOf(j).vpcName ?? metaOf(j).name).replace(/[-_]default.*$/, "") !== o.name && !JSON.stringify(j).includes(`"${o.name}"`)) continue;
+    const owners = ((metaOf(j).ownerReferences as J[] | undefined) ?? []).filter((r) => /vpc/i.test(str(r.kind))).map((r) => str(r.name));
+    if (str(specOf(j).vpcName) !== o.name && !owners.includes(o.name)) continue;
     const st = (j.status ?? {}) as J;
     const ip = st.allocationIPs ?? st.allocatedIPs ?? st.ipAddresses ?? st.cidr ?? st.cidrs ?? st.ip;
     if (ip !== undefined) return aa.join(ip).replace(/\/32$/, "");
@@ -275,10 +290,17 @@ const AA_COLS: Partial<Record<Kind, Col[]>> = {
     { label: "Status", get: (_o, j) => str(j.status), render: (_o, j) => statusChip(str(j.status)) },
   ],
   namespace: cciCols("namespace", "Configuration"),
+  // the portal's Namespace Class columns; sizing comes from the class config (collector 2026.9.0+)
   "namespace-class": [
     { label: "Name", get: (o) => o.name },
     { label: "Description", get: (_o, j) => str(specOf(j).description ?? j.description) },
-    { label: "Created", get: cciCreated },
+    { label: "Zones", get: (o, _j, l) => sizing(o, l)?.zones ?? NC },
+    { label: "CPU Limit", get: (o, _j, l) => sizing(o, l)?.cpuLimit ?? NC },
+    { label: "CPU Reservation", get: (o, _j, l) => sizing(o, l)?.cpuReservation ?? NC },
+    { label: "Memory Limit", get: (o, _j, l) => sizing(o, l)?.memoryLimit ?? NC },
+    { label: "Memory Reservation", get: (o, _j, l) => sizing(o, l)?.memoryReservation ?? NC },
+    { label: "Storage Classes", get: (o, _j, l) => orNC(sizing(o, l)?.storageClasses) },
+    { label: "VM Classes", get: (o, _j, l) => orNC(sizing(o, l)?.vmClasses) },
   ],
   // the portal's Virtual Private Clouds > VPCs columns
   vpc: [

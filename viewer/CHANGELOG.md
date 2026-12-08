@@ -2,6 +2,16 @@
 
 Year-based versions (YEAR.MINOR.PATCH), single source in `package.json`.
 
+## 2026.17.0 - 2026-12-08
+
+- Namespace Class page has the portal's sizing columns: Zones, CPU Limit, CPU Reservation, Memory Limit, Memory Reservation, Storage Classes, VM Classes. They come from the class config (collector 2026.9.0+); older packages show "Not captured"
+- Namespace class page has a Sizing card with the same values
+- No guessed relations:
+  - A VPC's transit gateway or a profile's VPCs that come from the NSX region-default rule (no explicit reference in the data) are marked "(region default)"
+  - The "only transit gateway in the region" fallback is removed
+  - Default SNAT IP is taken only from an IP allocation that names the VPC
+  - IP block visibility says "profiles not captured" instead of assuming "Private - VPC" when the package has no connectivity profiles
+
 ## 2026.16.3 - 2026-12-08
 
 - Namespace page no longer shows a Utilization card: the per-namespace figures from the utilization API did not match the portal's namespace capacity. Project utilization is unchanged

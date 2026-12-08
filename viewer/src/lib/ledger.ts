@@ -28,6 +28,7 @@ export type Kind =
   | "content-library-item"
   | "namespace"
   | "namespace-class"
+  | "namespace-class-config"
   | "vpc"
   | "connectivity-profile"
   | "transit-gateway"
@@ -81,6 +82,7 @@ export const KINDS: { kind: Kind; label: string; single: string }[] = [
   { kind: "zone", label: "Zones", single: "Zone" },
   { kind: "namespace", label: "Namespaces", single: "Namespace" },
   { kind: "namespace-class", label: "Namespace Classes", single: "Namespace Class" },
+  { kind: "namespace-class-config", label: "Namespace Class Configs", single: "Namespace Class Config" },
   { kind: "vm-class", label: "VM Classes", single: "VM Class" },
   { kind: "storage-class", label: "Storage Classes", single: "Storage Class" },
   { kind: "content-library", label: "Content Libraries", single: "Content Library" },
@@ -343,6 +345,7 @@ export const REL_LABEL: Record<string, [string, string]> = {
   "uses-storage-class": ["Uses storage class", "Used by template"],
   "uses-image": ["Uses VM image", "Used by template"],
   "offers-vm-class": ["Offers VM class", "Offered by namespace class"],
+  "sized-by": ["Sized by class config", "Sizes namespace class"],
   "offers-storage-class": ["Offers storage class", "Offered by namespace class"],
   "offers-content-library": ["Offers content library", "Offered by namespace class"],
 };

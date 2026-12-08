@@ -80,7 +80,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ToolName    = 'VCFA Ledger Collector'
-$ToolVersion = '2026.8.4'
+$ToolVersion = '2026.9.0'
 $FormatVersion = '1.0'
 
 # =====================================================================================
@@ -1036,6 +1036,8 @@ function Add-InvX($Category, $Kind, $Obj, $Id, $Name, $ProjectName, $Detail) {
 $CciKinds = @(
     @{ Re = '(?i)^SupervisorNamespaces?$';                 Kind = 'namespace';            Cat = 'Namespaces' }
     @{ Re = '(?i)NamespaceClass(es)?$';                    Kind = 'namespace-class';      Cat = 'Namespace classes' }
+    # a namespace class's sizing (zones, CPU / memory limits and reservations, VM and storage classes)
+    @{ Re = '(?i)^supervisornamespaceclassconfigs?$';      Kind = 'namespace-class-config'; Cat = 'Namespace class configs' }
     @{ Re = '(?i)^(vpcs?|virtualprivateclouds?)$';         Kind = 'vpc';                  Cat = 'VPCs' }
     @{ Re = '(?i)connectivityprofiles?$';                  Kind = 'connectivity-profile'; Cat = 'Connectivity profiles' }
     @{ Re = '(?i)transitgateways?$';                       Kind = 'transit-gateway';      Cat = 'Transit gateways' }
@@ -1253,6 +1255,27 @@ if ($IsAllApps) {
                 Add-AaLink $i 'region' (Find-Deep $i.Obj '(?i)^region(Name|Ref)?$') 'in-region'
             }
             'vpc-security-group' { Add-AaLink $i 'vpc' (Find-Deep $i.Obj '(?i)^vpc(Name|Ref)?$') 'in-vpc' }
+            'namespace-class-config' {
+                # the class it sizes: an explicit class reference or owner, else the class with exactly the same name
+                $cn = Find-Deep (Get-P $i.Obj @('spec')) '(?i)namespaceClass(Name|Ref)?$'
+                if (-not $cn) {
+                    $own = @(Get-P (Get-P $i.Obj @('metadata')) @('ownerReferences')) | Where-Object { $_ -and "$(Get-P $_ @('kind'))" -match '(?i)NamespaceClass$' } | Select-Object -First 1
+                    if ($own) { $cn = "$(Get-P $own @('name'))" }
+                }
+                if (-not $cn) { $cn = $i.Name }
+                $cls = $aaIndex["namespace-class|$cn"]
+                if ($cls) {
+                    Add-Link $cls.Key $i.Key 'sized-by'
+                    # VM and storage classes the config offers count for the class too
+                    $json = ConvertTo-Json -InputObject $i.Obj -Depth 30 -Compress
+                    foreach ($t in @($inventory | Where-Object { $_.Kind -in @('vm-class', 'storage-class', 'content-library') -and $_.Name.Length -ge 2 })) {
+                        if ($json.Contains('"' + $t.Name + '"')) {
+                            $rel = switch ($t.Kind) { 'vm-class' { 'offers-vm-class' } 'storage-class' { 'offers-storage-class' } default { 'offers-content-library' } }
+                            Add-Link $cls.Key $t.Key $rel
+                        }
+                    }
+                }
+            }
             'connectivity-profile' { Add-AaLink $i 'transit-gateway' (Find-Deep $i.Obj '(?i)^transitGateway(Name|Ref)?$') 'uses-transit-gateway' }
             'namespace-class' {
                 # VM classes, storage classes and content libraries a namespace class offers, by exact name in its JSON
@@ -1401,7 +1424,7 @@ $AllAppsFolders = @{
     'project' = 'projects'; 'region' = 'infrastructure/regions'; 'zone' = 'infrastructure/zones'
     'vm-class' = 'infrastructure/vm-classes'; 'storage-class' = 'infrastructure/storage-classes'
     'content-library' = 'content-libraries'; 'content-library-item' = 'content-libraries/items'
-    'namespace' = 'namespaces'; 'namespace-class' = 'namespace-classes'
+    'namespace' = 'namespaces'; 'namespace-class' = 'namespace-classes'; 'namespace-class-config' = 'namespace-classes/configs'
     'vpc' = 'networking/vpcs'; 'connectivity-profile' = 'networking/connectivity-profiles'
     'transit-gateway' = 'networking/transit-gateways'; 'ip-block' = 'networking/ip-blocks'; 'ip-quota' = 'networking/ip-quotas'
     'user' = 'access/users'; 'group' = 'access/groups'; 'role' = 'access/roles'; 'service-account' = 'access/service-accounts'
