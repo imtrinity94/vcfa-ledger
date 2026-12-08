@@ -2,6 +2,11 @@
 
 Year-based versions (YEAR.MINOR.PATCH), single source in `package.json`.
 
+## 2026.16.1 - 2026-12-08
+
+- All Apps, Administer: Connections and Certificates & Secrets are left-nav groups with their pages under them, as in the portal (Connections > Integrations, Identity Providers; Certificates & Secrets > Secrets), instead of pages with sub-tabs
+- Identity Providers page has the portal's protocol tabs (OIDC, LDAP, SAML), each with its settings, or a note when it is not configured
+
 ## 2026.16.0 - 2026-12-08
 
 - All Apps pages redrawn after the portal, from real data:

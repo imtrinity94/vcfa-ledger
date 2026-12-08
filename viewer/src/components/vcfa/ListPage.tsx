@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { policyTypeLabel, readJson, relLabel, vroStatus, type Ledger, type LedgerObject, type Kind } from "../../lib/ledger";
 import { itemKinds, pageInfo, type PageId } from "../../lib/sections";
 import { ItemIcon } from "./Catalog";
-import { aa, cciSummary, conditionStatus, fmtCost, fmtCpu, fmtGb, metaOf, readUtilization, specOf } from "../../lib/allapps";
+import { aa, cciSummary, conditionStatus, detailRows, fmtCost, fmtCpu, fmtGb, metaOf, readUtilization, specOf } from "../../lib/allapps";
 
 /**
  * VCF Automation style list pages (Clarity datagrid): one per left-nav entry.
@@ -918,6 +918,7 @@ function ListPageInner({ page, ledger, onNav }: { page: PageId; ledger: Ledger; 
   if (item.tabs) return <TabbedList key={page} page={page} ledger={ledger} onNav={onNav} />;
   if (page === "aa-projects") return <AaProjects ledger={ledger} onNav={onNav} />;
   if (page === "aa-dfw") return <DfwPage ledger={ledger} onNav={onNav} />;
+  if (page === "aa-identity-providers") return <IdentityProviders ledger={ledger} onNav={onNav} />;
   if (!item.kind) return null;
   return <ObjectList key={page} kind={item.kind} title={item.label === "Definitions" ? "Policy Definitions" : item.label === "IP Management" ? "IP Address Blocks" : item.label} ledger={ledger} onNav={onNav} />;
 }
@@ -1068,6 +1069,61 @@ function DfwPage({ ledger, onNav }: { ledger: Ledger; onNav: (k: string) => void
         {!rows.length && <div className="vl-empty">No policies in this category.</div>}
         <div className="vl-foot">{rows.length} {rows.length === 1 ? "policy" : "policies"}</div>
       </div>
+    </>
+  );
+}
+
+/** Connections > Identity Providers as the portal draws it: one tab per protocol (OIDC, LDAP, SAML) with its settings. */
+function IdentityProviders({ ledger, onNav }: { ledger: Ledger; onNav: (k: string) => void }) {
+  const tabs = [
+    { id: "oauth", label: "OIDC", title: "OpenID Connect" },
+    { id: "ldap", label: "LDAP", title: "LDAP" },
+    { id: "federation", label: "SAML", title: "SAML" },
+  ];
+  const [tab, setTab] = useState("oauth");
+  const idps = ledger.objects.filter((o) => o.type === "identity-provider").map((o) => ({ o, j: (readJson(ledger, o.path) ?? {}) as J }));
+  const cur = tabs.find((t) => t.id === tab)!;
+  const hit = idps.find((x) => str(x.j.protocol) === cur.id);
+  const rows = hit ? detailRows((hit.j.settings ?? {}) as J).filter(([, v]) => v !== "") : [];
+  return (
+    <>
+      <div className="vl-headbar">
+        <h2 className="vc-title">Identity Providers</h2>
+        <span className="vc-ro">Read-only</span>
+      </div>
+      <div className="rq-tabs" role="tablist">
+        {tabs.map((t) => (
+          <button key={t.id} role="tab" aria-selected={t.id === tab} className={`rq-tab ${t.id === tab ? "on" : ""}`} onClick={() => setTab(t.id)}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {!hit ? (
+        <div className="vl-empty">{idps.length ? `${cur.title}: ` : ""}<span className="vl-nc">{NC}</span> (collector 2026.7.0+ records identity providers)</div>
+      ) : !hit.j.enabled ? (
+        <section className="aa-card aa-dhcp">
+          <h3>
+            {cur.title}
+            <button className="vx-link small" onClick={() => onNav(hit.o.key)}>Details</button>
+          </h3>
+          <p className="muted">{cur.title} is not configured for this organization.</p>
+        </section>
+      ) : (
+        <section className="aa-card aa-dhcp">
+          <h3>
+            {cur.title} <span className="aa-dot on">Enabled</span>
+            <button className="vx-link small" onClick={() => onNav(hit.o.key)}>Details</button>
+          </h3>
+          <table className="aa-kv">
+            <tbody>
+              {rows.map(([k, v], i) => (
+                <tr key={`${k}-${i}`}><th>{k}</th><td>{v}</td></tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="muted small">Client secrets, bind passwords and private keys are never exported.</p>
+        </section>
+      )}
     </>
   );
 }
