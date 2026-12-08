@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026.5.0 - 2026-12-08
+
+- **All Apps organizations.** After login the collector works out whether the org is VM Apps or All Apps (`-OrgType Auto|VMApps|AllApps` to override). The VM Apps export is unchanged
+- All Apps packages capture the same design content as VM Apps (templates with versions, catalog and forms, policies, subscriptions with their vRO workflows, property groups, custom resources and resource actions; no ABX, which All Apps doesn't have), plus regions, zones, namespaces, namespace classes, VM and storage classes, content libraries and items, VPCs, connectivity profiles, transit gateways, IP blocks and quotas (via the Cloud Consumption Interface), projects, users, groups, roles and service accounts
+- Secrets, tokens, kubeconfigs and identity provider settings are never read; password / secret / token fields are dropped from access objects
+- Links between All Apps objects (namespace → class / VPC / region / project, VPC → connectivity profile → transit gateway, template → VM class / storage class / image ...), so `-Select` pulls in what a selected object needs
+- Output goes to `All Apps - <org>`; the manifest records `orgType` and how it was detected, and `cciSummary` counts every CCI resource kind found
+
 ## 2026.4.2 - 2026-12-01
 
 - `-Select` window: each row shows its type again (Type column, like the old grid) instead of group headers

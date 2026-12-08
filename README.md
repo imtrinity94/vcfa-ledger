@@ -2,7 +2,7 @@
 
 **Viewer:** https://vcfa-ledger.vercel.app
 
-Capture, track and view everything you customise in a **VCF Automation 9.x VM Apps** organization: cloud templates, catalog, custom forms, policies, subscriptions, ABX actions, property groups and custom resources, plus the infrastructure configuration behind them (cloud accounts, cloud zones, image and flavor mappings, network and storage profiles, tags).
+Capture, track and view everything you customise in a **VCF Automation 9.x** organization: cloud templates, catalog, custom forms, policies, subscriptions, ABX actions, property groups and custom resources, plus the infrastructure configuration behind them. For a **VM Apps** org that is cloud accounts, cloud zones, image and flavor mappings, network and storage profiles and tags; for an **All Apps** org (collector 2026.5.0+) it is regions, zones, namespaces, namespace classes, VM and storage classes, content libraries, VPCs, connectivity profiles, transit gateways, IP blocks, projects, users, groups, roles and service accounts.
 
 Think of it as the "vRO package" for the VCF Automation side of a solution. A static IP solution, for example, touches a template, a property group, a subscription (topic + condition) and a workflow. VCFA Ledger captures the VCFA half into one package, and records the links between the pieces.
 
@@ -10,8 +10,8 @@ The project has two parts:
 
 | Part | Status | What it does |
 |---|---|---|
-| `collector/Export-VCFALedgerPackage.ps1` | 2026.4.2 | PowerShell 5.1 script. Logs into one VM Apps org and writes a `.vcfapkg` package (read-only, GET calls only). |
-| `viewer/` | 2026.11.1 | Web app that opens a `.vcfapkg` in the browser, laid out like the VCF Automation UI (tabs, left nav, list pages, catalog, request forms, policy pages), read-only. |
+| `collector/Export-VCFALedgerPackage.ps1` | 2026.5.0 | PowerShell 5.1 script. Logs into one VM Apps or All Apps org and writes a `.vcfapkg` package (read-only, GET calls only). |
+| `viewer/` | 2026.11.2 | Web app that opens a `.vcfapkg` in the browser, laid out like the VCF Automation UI (tabs, left nav, list pages, catalog, request forms, policy pages), read-only. |
 
 ## Collector
 
@@ -39,9 +39,22 @@ It asks for the FQDN, organization, TLS check and credentials. Useful switches:
 | `-SkipTemplateVersions` | Only the current content of each template, not every version |
 | `-IncludeSystemSubscriptions` | Keep built-in / system subscriptions (left out by default) |
 | `-NoArchive` | Write the folder only, no `.vcfapkg` zip |
-| `-OutputPath` | Where the `VM Apps - <org>` folder goes (default: current folder) |
+| `-OutputPath` | Where the `VM Apps - <org>` / `All Apps - <org>` folder goes (default: current folder) |
+| `-OrgType` | `Auto` (default), `VMApps` or `AllApps`. Auto works it out after login; set it only if the detection is wrong |
 
 There is also a `$Preset` block at the top of the script to pre-fill FQDN, org and credentials for repeat runs.
+
+### VM Apps or All Apps
+
+After login the collector checks which kind of organization it is talking to. An All Apps org publishes the Cloud Consumption Interface (`/cci/kubernetes/apis`) and the tenant region API (`/cloudapi/v1/regions`, `/cloudapi/vcf/regions` on 9.0); a VM Apps org does not. Only a JSON answer counts, so a UI page answering 200 can't fool it. The VM Apps export itself is unchanged.
+
+For an All Apps org it skips ABX and the VM Apps infrastructure APIs, and adds:
+
+- regions, zones, namespaces, VM classes, storage classes, content libraries and their items (`/cloudapi/v1`, falling back to `/cloudapi/vcf`)
+- namespace classes, VPCs, connectivity profiles, transit gateways, IP blocks and quotas from the Cloud Consumption Interface (other CCI kinds are only counted, in `cciSummary`)
+- projects (full definition), users, groups, roles and service accounts (`/cloudapi/1.0.0`)
+
+Secrets, tokens, kubeconfigs and identity provider settings are never read, and password / secret / token fields are dropped from the access objects. Links found: zone / storage class / namespace / VPC → region, namespace → namespace class, VPC and project, VPC → connectivity profile → transit gateway, image → content library, namespace class → the VM classes, storage classes and libraries it offers, template → the VM classes, storage classes, images and namespace classes it names.
 
 ### Output
 
@@ -51,7 +64,7 @@ VM Apps - <org>\
   <org>_<yyyymmdd>.vcfapkg   the same folder zipped - open this in the viewer
 ```
 
-A second run on the same day gets `_2`, `_3` and so on. Nothing is overwritten.
+All Apps packages go to `All Apps - <org>\` the same way. A second run on the same day gets `_2`, `_3` and so on. Nothing is overwritten.
 
 ### Login
 

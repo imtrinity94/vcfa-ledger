@@ -1,10 +1,11 @@
 <#
 .SYNOPSIS
     VCFA Ledger collector - exports the customer-customisable content of one
-    VCF Automation 9.x VM Apps organization into a .vcfapkg package.
+    VCF Automation 9.x organization (VM Apps or All Apps) into a .vcfapkg package.
 
 .DESCRIPTION
-    Logs into one VM Apps organization and captures, read-only (GET calls only):
+    Logs into one organization, works out whether it is a VM Apps or an All Apps
+    organization (override with -OrgType), and captures, read-only (GET calls only):
       - Cloud templates (current content + every version)
       - Catalog content sources, catalog items and their custom request forms
       - Policies (approval, lease, day-2 actions, content sharing, quota, limits ...)
@@ -14,10 +15,19 @@
       - Property groups
       - Custom resource types and resource (day-2) actions
       - Projects (reference only, so scopes can be resolved by name)
+      - VM Apps: cloud accounts, zones, image / flavor mappings, network and
+        storage profiles, tags
+      - All Apps (no ABX there): regions, zones, namespaces, namespace classes,
+        VM and storage classes, content libraries and their items, VPCs,
+        connectivity profiles, transit gateways, IP blocks and quotas, projects,
+        users, groups, roles and service accounts. Secrets, tokens and identity
+        provider settings are never read.
 
     Output is a folder of readable JSON / YAML / source files (ideal for git) plus
     a zipped copy of the same folder with the .vcfapkg extension, which is what
     the VCFA Ledger viewer opens.
+
+    VM Apps packages go to "VM Apps - <org>", All Apps packages to "All Apps - <org>".
 
     Use -Select to pick objects (a checkbox list on Windows, console menu elsewhere).
     Related objects are pulled in automatically, e.g. the ABX action behind a
@@ -34,6 +44,10 @@
 
 .EXAMPLE
     .\Export-VCFALedgerPackage.ps1 -Fqdn auto.vmw.lab -Organization lab -UseApiToken
+
+.EXAMPLE
+    .\Export-VCFALedgerPackage.ps1 -Fqdn auto.vmw.lab -Organization allapps-org-01 -OrgType AllApps
+    Skips the organization type detection.
 #>
 [CmdletBinding()]
 param(
@@ -46,12 +60,14 @@ param(
     [switch]$SkipTemplateVersions,
     [switch]$IncludeSystemSubscriptions,
     [switch]$NoArchive,
-    [string]$OutputPath
+    [string]$OutputPath,
+    [ValidateSet('Auto', 'VMApps', 'AllApps')]
+    [string]$OrgType = 'Auto'
 )
 
 $ErrorActionPreference = 'Stop'
 $ToolName    = 'VCFA Ledger Collector'
-$ToolVersion = '2026.4.2'
+$ToolVersion = '2026.5.0'
 $FormatVersion = '1.0'
 
 # =====================================================================================
@@ -59,7 +75,7 @@ $FormatVersion = '1.0'
 # =====================================================================================
 $Preset = @{
     Fqdn                 = ''      # e.g. 'auto.vmw.lab'
-    Organization         = ''      # VM Apps organization name
+    Organization         = ''      # organization name (VM Apps or All Apps)
     SkipCertificateCheck = $false
     Username             = ''      # without @org is fine
     Password             = ''      # plain text, or leave empty and use PasswordFile
@@ -237,10 +253,16 @@ function Connect-Vcfa {
 function Invoke-Vcfa([string]$Path) {
     $wo = Get-WebOpts
     $uri = "$($script:Conn.Base)$Path"
+    # /cloudapi wants a versioned Accept header (only All Apps sections call it)
+    $accept = 'application/json'
+    if ($Path.StartsWith('/cloudapi/')) {
+        $cv = if ($script:Conn.CloudApiVersion) { $script:Conn.CloudApiVersion } else { '40.0' }
+        $accept = "application/json;version=$cv"
+    }
     for ($attempt = 0; $attempt -lt 2; $attempt++) {
         try {
             return Invoke-RestMethod @wo -Method Get -Uri $uri `
-                -Headers @{ Authorization = "Bearer $($script:Conn.Token)"; Accept = 'application/json' }
+                -Headers @{ Authorization = "Bearer $($script:Conn.Token)"; Accept = $accept }
         }
         catch {
             if ($attempt -eq 0 -and (Get-StatusCode $_) -eq 401) {
@@ -258,6 +280,10 @@ function Get-Items($R) {
     if ($R -is [array]) { return , $R }
     $p = $R.PSObject.Properties['content']
     if ($p) { if ($null -eq $p.Value) { return , @() } else { return , @($p.Value) } }
+    # /cloudapi lists (All Apps only) carry their items in 'values'
+    if ($R.PSObject.Properties['values'] -and $R.PSObject.Properties['pageCount']) {
+        if ($null -eq $R.values) { return , @() } else { return , @($R.values) }
+    }
     $p = $R.PSObject.Properties['documents']
     if ($p -and $p.Value) { return , @($p.Value.PSObject.Properties | ForEach-Object { $_.Value }) }
     return , @($R)
@@ -267,6 +293,17 @@ function Get-All([string]$Path, [int]$PageSize = 200) {
     $sep = if ($Path.Contains('?')) { '&' } else { '?' }
     $all = New-Object System.Collections.Generic.List[object]
     $iaas = $Path.StartsWith('/iaas/')
+    # /cloudapi (All Apps only): pages start at 1, at most 128 per page, stop on pageCount
+    if ($Path.StartsWith('/cloudapi/')) {
+        for ($i = 1; $i -le 500; $i++) {
+            $r = Invoke-Vcfa "$Path${sep}page=$i&pageSize=128"
+            $batch = Get-Items $r
+            foreach ($x in $batch) { $all.Add($x) }
+            $pc = if ($r.PSObject.Properties['pageCount']) { [int]$r.pageCount } else { 0 }
+            if ($r -is [array] -or $batch.Count -eq 0 -or $i -ge $pc) { break }
+        }
+        return , $all.ToArray()
+    }
     for ($i = 0; $i -lt 500; $i++) {
         $q = if ($iaas) { "`$top=$PageSize&`$skip=$($i * $PageSize)" } else { "page=$i&size=$PageSize" }
         try { $r = Invoke-Vcfa "$Path$sep$q" }
@@ -294,7 +331,7 @@ function Add-Log($Section, $Endpoint, $Status, $Count, $Message) {
 function Get-Section([string]$Section, [string]$Endpoint, [scriptblock]$Script) {
     Write-Host ('  {0,-26}' -f $Section) -NoNewline
     try {
-        if ($Script) { $res = @(& $Script) } else { $res = Get-All $Endpoint }
+        if ($Script) { $res = @(& $Script | ForEach-Object { $_ }) } else { $res = Get-All $Endpoint }
         Write-Host "OK ($(@($res).Count))" -ForegroundColor Green
         Add-Log $Section $Endpoint 'OK' @($res).Count ''
         return , @($res)
@@ -351,6 +388,135 @@ function Get-Safe([string]$Section, [string]$Endpoint, [switch]$Quiet404) {
         if (-not ($Quiet404 -and $code -eq 404)) { Add-Log $Section $Endpoint 'FAILED' 0 (Get-ErrMsg $_) }
         return $null
     }
+}
+
+# =====================================================================================
+#  Helpers - All Apps organizations (not used for VM Apps)
+# =====================================================================================
+
+# True when a GET answers 2xx with a JSON body that has $Field (a UI page answering 200 does not count).
+# No re-login, nothing logged: only used to detect the organization type.
+function Test-Endpoint([string]$Path, [string]$Field) {
+    $wo = Get-WebOpts
+    $accept = 'application/json'
+    if ($Path.StartsWith('/cloudapi/')) {
+        $cv = if ($script:Conn.CloudApiVersion) { $script:Conn.CloudApiVersion } else { '40.0' }
+        $accept = "application/json;version=$cv"
+    }
+    try {
+        $r = Invoke-WebRequest @wo -Method Get -Uri "$($script:Conn.Base)$Path" `
+            -Headers @{ Authorization = "Bearer $($script:Conn.Token)"; Accept = $accept }
+        if ([int]$r.StatusCode -lt 200 -or [int]$r.StatusCode -ge 300) { return $false }
+        if ("$(Get-Header $r 'Content-Type')" -notmatch 'json') { return $false }
+        $j = $r.Content | ConvertFrom-Json
+        return ($null -ne $j -and $null -ne $j.PSObject.Properties[$Field])
+    }
+    catch { return $false }
+}
+
+# VM Apps or All Apps. All Apps organizations publish the Cloud Consumption Interface (/cci/kubernetes)
+# and the tenant region API (/cloudapi/v1/regions, /cloudapi/vcf/regions on 9.0); VM Apps organizations don't.
+function Get-OrgKind {
+    if ($OrgType -ne 'Auto') { return @{ Kind = $OrgType; How = 'set with -OrgType' } }
+    if (Test-Endpoint '/cci/kubernetes/apis' 'groups') { return @{ Kind = 'AllApps'; How = 'detected: Cloud Consumption Interface answers' } }
+    foreach ($p in @('/cloudapi/v1/regions?page=1&pageSize=1', '/cloudapi/vcf/regions?page=1&pageSize=1')) {
+        if (Test-Endpoint $p 'values') { return @{ Kind = 'AllApps'; How = 'detected: tenant region API answers' } }
+    }
+    return @{ Kind = 'VMApps'; How = 'detected: no All Apps APIs' }
+}
+
+# VCF Automation 9.1 publishes the All Apps tenant APIs under /cloudapi/v1, 9.0 under /cloudapi/vcf
+function Get-CloudList([string]$Name) {
+    try { return , (Get-All "/cloudapi/v1/$Name") }
+    catch {
+        if ((Get-StatusCode $_) -eq 404) { return , (Get-All "/cloudapi/vcf/$Name") }
+        throw
+    }
+}
+
+# Kubernetes-style list (items + metadata.continue)
+function Get-K8sList([string]$Path) {
+    $all = New-Object System.Collections.Generic.List[object]
+    $cont = $null
+    for ($i = 0; $i -lt 1000; $i++) {
+        $q = 'limit=500'
+        if ($cont) { $q += '&continue=' + [uri]::EscapeDataString("$cont") }
+        $r = Invoke-Vcfa ('{0}?{1}' -f $Path, $q)
+        foreach ($x in @(Get-P $r @('items'))) { if ($null -ne $x) { $all.Add($x) } }
+        $cont = Get-P (Get-P $r @('metadata')) @('continue')
+        if (-not $cont) { break }
+    }
+    return , $all.ToArray()
+}
+
+# Kubernetes resources never read: credentials, auth reviews, events
+$K8sSkip = '(?i)secret|token|credential|kubeconfig|^events$|reviews$|^bindings$'
+
+# Every VMware resource the organization publishes through the Cloud Consumption Interface.
+# Namespaced resources are listed cluster-wide where allowed, otherwise once per project namespace.
+function Get-CciResources([string[]]$ProjectNames) {
+    $out = New-Object System.Collections.Generic.List[object]
+    $groups = Invoke-Vcfa '/cci/kubernetes/apis'
+    foreach ($g in @(Get-P $groups @('groups'))) {
+        $gname = "$(Get-P $g @('name'))"
+        if ($gname -notmatch '(?i)vmware') { continue }
+        $gv = Get-P (Get-P $g @('preferredVersion')) @('groupVersion')
+        if (-not $gv) { $gv = Get-P (@(Get-P $g @('versions')) | Select-Object -First 1) @('groupVersion') }
+        if (-not $gv) { continue }
+        try { $rl = Invoke-Vcfa "/cci/kubernetes/apis/$gv" }
+        catch { Add-Log 'CCI' "/cci/kubernetes/apis/$gv" 'FAILED' 0 (Get-ErrMsg $_); continue }
+        foreach ($res in @(Get-P $rl @('resources'))) {
+            $rn = "$(Get-P $res @('name'))"
+            if (-not $rn -or $rn.Contains('/') -or $rn -match $K8sSkip) { continue }
+            if (@(Get-P $res @('verbs')) -notcontains 'list') { continue }
+            $kind = "$(Get-P $res @('kind'))"
+            $nsd = [bool](Get-P $res @('namespaced'))
+            $items = New-Object System.Collections.Generic.List[object]
+            $done = $false
+            try { foreach ($x in (Get-K8sList "/cci/kubernetes/apis/$gv/$rn")) { $items.Add($x) }; $done = $true }
+            catch { if (-not $nsd) { Add-Log 'CCI' "/cci/kubernetes/apis/$gv/$rn" 'FAILED' 0 (Get-ErrMsg $_) } }
+            if (-not $done -and $nsd) {
+                foreach ($pn in $ProjectNames) {
+                    try { foreach ($x in (Get-K8sList "/cci/kubernetes/apis/$gv/namespaces/$pn/$rn")) { $items.Add($x) } }
+                    catch { if ((Get-StatusCode $_) -ne 404) { Add-Log 'CCI' "/cci/kubernetes/apis/$gv/namespaces/$pn/$rn" 'FAILED' 0 (Get-ErrMsg $_) } }
+                }
+            }
+            $out.Add([pscustomobject]@{ groupVersion = $gv; resource = $rn; kind = $kind; namespaced = $nsd; items = $items.ToArray() })
+        }
+    }
+    return , $out.ToArray()
+}
+
+# Copy of an object without password / secret / token / private key fields (All Apps access objects)
+function Remove-SecretProps($Obj, [int]$Depth = 0) {
+    if ($null -eq $Obj -or $Depth -gt 40) { return $Obj }
+    if ($Obj -is [string] -or $Obj -is [ValueType]) { return $Obj }
+    if ($Obj -is [System.Collections.IEnumerable] -and -not ($Obj -is [System.Management.Automation.PSCustomObject])) {
+        return , @($Obj | ForEach-Object { Remove-SecretProps $_ ($Depth + 1) })
+    }
+    $o = [ordered]@{}
+    foreach ($p in $Obj.PSObject.Properties) {
+        if ($p.Name -match '(?i)password|secret|token|privateKey$|^kubeconfig$') { continue }
+        $o[$p.Name] = Remove-SecretProps $p.Value ($Depth + 1)
+    }
+    return [pscustomobject]$o
+}
+
+# First value under a property whose name matches $KeyRegex, searched depth-first (a name if it is an object)
+function Find-Deep($Obj, [string]$KeyRegex, [int]$Depth = 0) {
+    if ($null -eq $Obj -or $Depth -gt 8 -or $Obj -is [string] -or $Obj -is [ValueType]) { return $null }
+    if ($Obj -is [System.Collections.IEnumerable] -and -not ($Obj -is [System.Management.Automation.PSCustomObject])) {
+        foreach ($x in $Obj) { $v = Find-Deep $x $KeyRegex ($Depth + 1); if ($v) { return $v } }
+        return $null
+    }
+    foreach ($p in $Obj.PSObject.Properties) {
+        if ($p.Name -match $KeyRegex -and $null -ne $p.Value) {
+            if ($p.Value -is [string] -or $p.Value -is [ValueType]) { if ("$($p.Value)") { return "$($p.Value)" } }
+            else { $n = Get-P $p.Value @('name', 'id'); if ($n) { return "$n" } }
+        }
+    }
+    foreach ($p in $Obj.PSObject.Properties) { $v = Find-Deep $p.Value $KeyRegex ($Depth + 1); if ($v) { return $v } }
+    return $null
 }
 
 # =====================================================================================
@@ -549,7 +715,7 @@ function Select-Inventory($Inventory) {
 
 Write-Host ''
 Write-Host "  $ToolName $ToolVersion" -ForegroundColor White
-Write-Host '  VCF Automation 9.x - VM Apps organization export (read-only)' -ForegroundColor Gray
+Write-Host '  VCF Automation 9.x - VM Apps / All Apps organization export (read-only)' -ForegroundColor Gray
 
 if (-not $Fqdn -and $Preset.Fqdn) { $Fqdn = $Preset.Fqdn }
 if (-not $Organization -and $Preset.Organization) { $Organization = $Preset.Organization }
@@ -557,7 +723,7 @@ if (-not $SkipCertificateCheck -and $Preset.SkipCertificateCheck) { $SkipCertifi
 
 if (-not $Fqdn) { $Fqdn = Read-Host 'VCF Automation FQDN (e.g. auto.vmw.lab)' }
 $Fqdn = ($Fqdn -replace '^https?://', '').TrimEnd('/')
-if (-not $Organization) { $Organization = Read-Host 'VM Apps organization name' }
+if (-not $Organization) { $Organization = Read-Host 'Organization name (VM Apps or All Apps)' }
 if (-not $Fqdn -or -not $Organization) { throw 'FQDN and organization are required.' }
 
 if (-not $PSBoundParameters.ContainsKey('SkipCertificateCheck') -and -not $Preset.SkipCertificateCheck) {
@@ -587,6 +753,13 @@ Write-Step "Logging in to $Fqdn / $Organization"
 $script:Conn.Token = Connect-Vcfa
 Write-Host "  OK - $($script:AuthInfo)" -ForegroundColor Green
 
+$ok = Get-OrgKind
+$OrgKind = $ok.Kind
+$IsAllApps = $OrgKind -eq 'AllApps'
+$OrgLabel = if ($IsAllApps) { 'All Apps' } else { 'VM Apps' }
+Write-Host "  Organization type: $OrgLabel ($($ok.How))" -ForegroundColor Green
+if ($OrgType -eq 'Auto') { Write-Host "  (if that is wrong, run again with -OrgType $(if ($IsAllApps) { 'VMApps' } else { 'AllApps' }))" -ForegroundColor Gray }
+
 $about = Get-Safe 'about' '/iaas/api/about'
 $apiVersion = Get-P $about @('latestApiVersion')
 
@@ -603,10 +776,18 @@ $items         = Get-Section 'Catalog items'       '/catalog/api/admin/items'
 $policies      = Get-Section 'Policies'            '/policy/api/policies?expandDefinition=true'
 $subsAll       = Get-Section 'Subscriptions'       '/event-broker/api/subscriptions'
 $topics        = Get-Section 'Event topics'        '/event-broker/api/topics'
+$abxActions    = @()
+if (-not $IsAllApps) {
 $abxActions    = Get-Section 'ABX actions'         '/abx/api/resources/actions'
+}
 $propGroups    = Get-Section 'Property groups'     '/properties/api/property-groups'
 $customTypes   = Get-Section 'Custom resources'    '/form-service/api/custom/resource-types'
 $resActions    = Get-Section 'Resource actions'    '/form-service/api/custom/resource-actions'
+$cloudAccounts = @(); $regions = @(); $zones = @(); $imageProfiles = @(); $flavorProfiles = @()
+$netProfiles   = @(); $storProfiles = @(); $tagsRaw = @()
+$fabricNets    = @()
+$ipRanges      = @()
+if (-not $IsAllApps) {
 $cloudAccounts = Get-Section 'Cloud accounts'      '/iaas/api/cloud-accounts'
 $regions       = Get-Section 'Regions'             '/iaas/api/regions'
 $zones         = Get-Section 'Cloud zones'         '/iaas/api/zones'
@@ -615,11 +796,30 @@ $flavorProfiles= Get-Section 'Flavor mappings'     '/iaas/api/flavor-profiles'
 $netProfiles   = Get-Section 'Network profiles'    '/iaas/api/network-profiles'
 $storProfiles  = Get-Section 'Storage profiles'    '/iaas/api/storage-profiles'
 $tagsRaw       = Get-Section 'Tags'                '/iaas/api/tags'
-$fabricNets    = @()
-$ipRanges      = @()
 if ($netProfiles.Count -gt 0) {
     $fabricNets = Get-Section 'Fabric networks'     '/iaas/api/fabric-networks'
     $ipRanges   = Get-Section 'Network IP ranges'   '/iaas/api/network-ip-ranges'
+}
+}
+
+# All Apps: regions, namespaces, classes, content libraries, networking (CCI), access
+$aaRegions = @(); $aaZones = @(); $aaNsSummaries = @(); $aaVmClasses = @(); $aaStorClasses = @()
+$aaLibraries = @(); $aaLibItems = @(); $aaUsers = @(); $aaGroups = @(); $aaRoles = @(); $aaSvcAccts = @()
+$aaCci = @()
+if ($IsAllApps) {
+    $aaRegions     = Get-Section 'Regions'             '/cloudapi/v1/regions'               { Get-CloudList 'regions' }
+    $aaZones       = Get-Section 'Zones'               '/cloudapi/v1/zones'                 { Get-CloudList 'zones' }
+    $aaNsSummaries = Get-Section 'Namespaces'          '/cloudapi/v1/namespaceSummaries'    { Get-CloudList 'namespaceSummaries' }
+    $aaVmClasses   = Get-Section 'VM classes'          '/cloudapi/v1/virtualMachineClasses' { Get-CloudList 'virtualMachineClasses' }
+    $aaStorClasses = Get-Section 'Storage classes'     '/cloudapi/v1/storageClasses'        { Get-CloudList 'storageClasses' }
+    $aaLibraries   = Get-Section 'Content libraries'   '/cloudapi/v1/contentLibraries'      { Get-CloudList 'contentLibraries' }
+    $aaLibItems    = Get-Section 'Content library items' '/cloudapi/v1/contentLibraryItems' { Get-CloudList 'contentLibraryItems' }
+    $aaUsers       = Get-Section 'Users'               '/cloudapi/1.0.0/users'
+    $aaGroups      = Get-Section 'Groups'              '/cloudapi/1.0.0/groups'
+    $aaRoles       = Get-Section 'Roles'               '/cloudapi/1.0.0/roles'
+    $aaSvcAccts    = Get-Section 'Service accounts'    '/cloudapi/1.0.0/serviceAccounts'
+    $projNamesForCci = @($projects | ForEach-Object { "$($_.name)"; "$($_.name)".ToLowerInvariant() } | Where-Object { $_ } | Select-Object -Unique)
+    $aaCci         = Get-Section 'CCI resources'       '/cci/kubernetes/apis'               { Get-CciResources $projNamesForCci }
 }
 
 # Regions and accounts by id, so infrastructure objects can be shown as "account / region"
@@ -688,6 +888,75 @@ foreach ($o in $flavorProfiles) { $ri = Get-RegionInfo $o; Add-Inv 'Flavor mappi
 foreach ($o in $netProfiles)    { $ri = Get-RegionInfo $o; Add-Inv 'Network profiles' 'network-profile' $o "$($ri.cloudAccountName) / $($ri.regionName)" }
 foreach ($o in $storProfiles)   { $ri = Get-RegionInfo $o; Add-Inv 'Storage profiles' 'storage-profile' $o "$($ri.cloudAccountName) / $($ri.regionName)" }
 foreach ($o in $tags)           { Add-Inv 'Tags'             'tag'             $o '' }
+
+# All Apps objects. Kubernetes-style objects (CCI) have no top-level id / name, so they get their own helper.
+function Add-InvX($Category, $Kind, $Obj, $Id, $Name, $ProjectName, $Detail) {
+    $inventory.Add([pscustomobject]@{
+        Category = $Category; Kind = $Kind; Id = "$Id"; Name = "$Name"
+        Project = $ProjectName; Detail = "$Detail"; Key = "$Kind|$Id"; Obj = $Obj
+    })
+}
+# CCI kinds kept as package objects; every other CCI kind is only counted (cciSummary in the manifest)
+$CciKinds = @(
+    @{ Re = '(?i)^SupervisorNamespaces?$';                 Kind = 'namespace';            Cat = 'Namespaces' }
+    @{ Re = '(?i)NamespaceClass(es)?$';                    Kind = 'namespace-class';      Cat = 'Namespace classes' }
+    @{ Re = '(?i)^(vpcs?|virtualprivateclouds?)$';         Kind = 'vpc';                  Cat = 'VPCs' }
+    @{ Re = '(?i)connectivityprofiles?$';                  Kind = 'connectivity-profile'; Cat = 'Connectivity profiles' }
+    @{ Re = '(?i)transitgateways?$';                       Kind = 'transit-gateway';      Cat = 'Transit gateways' }
+    @{ Re = '(?i)^ip(address)?blocks?$';                   Kind = 'ip-block';             Cat = 'IP blocks' }
+    @{ Re = '(?i)^ip.*quotas?$';                           Kind = 'ip-quota';             Cat = 'IP quotas' }
+)
+$cciSummary = New-Object System.Collections.Generic.List[object]
+if ($IsAllApps) {
+    foreach ($o in $projects) { Add-Inv 'Projects' 'project' $o "$(Get-P $o @('description'))" }
+    foreach ($o in $aaRegions) { Add-InvX 'Regions' 'region' $o (Get-P $o @('id', 'name')) (Get-P $o @('name', 'id')) $null "$(Get-P $o @('status'))" }
+    foreach ($o in $aaZones) {
+        $rn = Find-Deep $o '(?i)^region(Ref|Name)?$'
+        Add-InvX 'Zones' 'zone' $o (Get-P $o @('id', 'name')) (Get-P $o @('name', 'id')) $null "$rn"
+    }
+    foreach ($o in $aaVmClasses) {
+        $cpu = Find-Deep $o '(?i)^cpu(Count)?$'; $mem = Find-Deep $o '(?i)^mem(ory)?(MB|MiB|GB)?$'
+        $d = (@($(if ($cpu) { "$cpu vCPU" }), $(if ($mem) { "$mem memory" })) | Where-Object { $_ }) -join ', '
+        Add-InvX 'VM classes' 'vm-class' $o (Get-P $o @('id', 'name')) (Get-P $o @('name', 'id')) $null $d
+    }
+    foreach ($o in $aaStorClasses) { Add-InvX 'Storage classes' 'storage-class' $o (Get-P $o @('id', 'name')) (Get-P $o @('name', 'id')) $null "$(Find-Deep $o '(?i)^region(Ref|Name)?$')" }
+    foreach ($o in $aaLibraries) { Add-InvX 'Content libraries' 'content-library' $o (Get-P $o @('id', 'name')) (Get-P $o @('name', 'id')) $null "$(Get-P $o @('libraryType', 'type'))" }
+    foreach ($o in $aaLibItems) {
+        $ln = Find-Deep $o '(?i)^contentLibrary(Ref|Name)?$'
+        Add-InvX 'VM images' 'content-library-item' $o (Get-P $o @('id', 'name')) (Get-P $o @('name', 'id')) $null (@($ln, (Get-P $o @('itemType', 'type'))) -join ' / ').Trim(' /')
+    }
+    $cciNsNames = @{}
+    foreach ($grp in $aaCci) {
+        $map = $null
+        foreach ($k in $CciKinds) { if ("$($grp.kind)" -match $k.Re -or "$($grp.resource)" -match $k.Re) { $map = $k; break } }
+        $cciSummary.Add([ordered]@{ groupVersion = $grp.groupVersion; resource = $grp.resource; kind = $grp.kind; count = @($grp.items).Count; exported = [bool]$map })
+        if (-not $map) { continue }
+        foreach ($o in @($grp.items)) {
+            $md = Get-P $o @('metadata')
+            $nm = "$(Get-P $md @('name'))"; $ns = "$(Get-P $md @('namespace'))"
+            $id = "$(Get-P $md @('uid'))"; if (-not $id) { $id = if ($ns) { "$ns/$nm" } else { $nm } }
+            $d = switch ($map.Kind) {
+                'namespace' { (@((Find-Deep $o '(?i)class(Name|Ref)?$'), (Find-Deep $o '(?i)^region(Name|Ref)?$')) | Where-Object { $_ }) -join ' / ' }
+                'vpc'       { "$(Find-Deep $o '(?i)connectivityProfile(Name|Ref)?$')" }
+                'ip-block'  { "$(Find-Deep $o '(?i)cidrs?$')" }
+                default     { "$($grp.kind)" }
+            }
+            if ($map.Kind -eq 'namespace') { $cciNsNames[$nm] = $true }
+            Add-InvX $map.Cat $map.Kind $o $id $nm $(if ($ns) { $ns } else { $null }) $d
+        }
+    }
+    # Namespaces from the tenant API when the CCI did not list any
+    foreach ($o in $aaNsSummaries) {
+        $nm = "$(Get-P $o @('name'))"
+        if ($nm -and -not $cciNsNames.ContainsKey($nm)) {
+            Add-InvX 'Namespaces' 'namespace' $o (Get-P $o @('id', 'name')) $nm (Find-Deep $o '(?i)^project(Ref|Name)?$') "$(Find-Deep $o '(?i)^region(Ref|Name)?$')"
+        }
+    }
+    foreach ($o in $aaUsers)    { Add-InvX 'Users' 'user' (Remove-SecretProps $o) (Get-P $o @('id', 'username')) (Get-P $o @('username', 'name', 'id')) $null "$(@(@(Get-P $o @('roleEntityRefs')) | ForEach-Object { Get-P $_ @('name') }) -join ', ')" }
+    foreach ($o in $aaGroups)   { Add-InvX 'Groups' 'group' (Remove-SecretProps $o) (Get-P $o @('id', 'name')) (Get-P $o @('name', 'id')) $null "$(Get-P $o @('providerType'))" }
+    foreach ($o in $aaRoles)    { Add-InvX 'Roles' 'role' $o (Get-P $o @('id', 'name')) (Get-P $o @('name', 'id')) $null "$(Get-P $o @('description'))" }
+    foreach ($o in $aaSvcAccts) { Add-InvX 'Service accounts' 'service-account' (Remove-SecretProps $o) (Get-P $o @('id', 'name')) (Get-P $o @('name', 'id')) $null "$(Get-P $o @('status'))" }
+}
 
 # =====================================================================================
 #  2. Selection + dependency resolution
@@ -765,6 +1034,65 @@ function Resolve-Links($Inv, [string]$Text) {
             if ($tagByName.ContainsKey($n)) { Add-Link $Inv.Key $tagByName[$n].Key 'needs-tag' }
         }
     }
+    if ($IsAllApps -and $Inv.Kind -eq 'template') { Resolve-AllAppsTemplateLinks $Inv $Text }
+}
+
+# All Apps: a template names VM classes, storage classes, images and namespace classes by value in its YAML
+function Resolve-AllAppsTemplateLinks($Inv, [string]$Text) {
+    foreach ($t in $aaNameTargets) {
+        if ($t.Name.Length -lt 3) { continue }
+        $re = '(?m)(:|-)\s*[''"]?' + [regex]::Escape($t.Name) + '[''"]?\s*(#.*)?$'
+        if ([regex]::IsMatch($Text, $re)) {
+            $rel = switch ($t.Kind) { 'vm-class' { 'uses-vm-class' } 'storage-class' { 'uses-storage-class' } 'content-library-item' { 'uses-image' } default { 'uses-namespace-class' } }
+            Add-Link $Inv.Key $t.Key $rel
+        }
+    }
+}
+$aaNameTargets = @($inventory | Where-Object { $_.Kind -in @('vm-class', 'storage-class', 'content-library-item', 'namespace-class') -and $_.Name })
+
+# All Apps infrastructure links
+if ($IsAllApps) {
+    $aaIndex = @{}
+    foreach ($i in $inventory) {
+        if ($i.Kind -in @('region', 'zone', 'namespace-class', 'vpc', 'connectivity-profile', 'transit-gateway', 'content-library', 'project', 'vm-class', 'storage-class')) {
+            $aaIndex["$($i.Kind)|$($i.Id)"] = $i; $aaIndex["$($i.Kind)|$($i.Name)"] = $i
+        }
+    }
+    function Add-AaLink($Inv, $ToKind, $Value, $Rel) {
+        if (-not $Value) { return }
+        $t = $aaIndex["$ToKind|$Value"]
+        if ($t -and $t.Key -ne $Inv.Key) { Add-Link $Inv.Key $t.Key $Rel }
+    }
+    foreach ($i in $inventory) {
+        switch ($i.Kind) {
+            'zone' { Add-AaLink $i 'region' (Find-Deep $i.Obj '(?i)^region(Ref|Name|Id)?$') 'in-region' }
+            'storage-class' { Add-AaLink $i 'region' (Find-Deep $i.Obj '(?i)^region(Ref|Name|Id)?$') 'in-region' }
+            'content-library-item' { Add-AaLink $i 'content-library' (Find-Deep $i.Obj '(?i)^contentLibrary(Ref|Name|Id)?$') 'in-library' }
+            'namespace' {
+                Add-AaLink $i 'region' (Find-Deep $i.Obj '(?i)^region(Name|Ref)?$') 'in-region'
+                Add-AaLink $i 'namespace-class' (Find-Deep $i.Obj '(?i)class(Name|Ref)?$') 'uses-namespace-class'
+                Add-AaLink $i 'vpc' (Find-Deep $i.Obj '(?i)^vpc(Name|Ref)?$') 'uses-vpc'
+                $pn = if ($i.Project) { $i.Project } else { Find-Deep $i.Obj '(?i)^project(Ref|Name)?$' }
+                Add-AaLink $i 'project' $pn 'in-project'
+            }
+            'vpc' {
+                Add-AaLink $i 'connectivity-profile' (Find-Deep $i.Obj '(?i)connectivityProfile(Name|Ref)?$') 'uses-connectivity-profile'
+                Add-AaLink $i 'transit-gateway' (Find-Deep $i.Obj '(?i)^transitGateway(Name|Ref)?$') 'uses-transit-gateway'
+                Add-AaLink $i 'region' (Find-Deep $i.Obj '(?i)^region(Name|Ref)?$') 'in-region'
+            }
+            'connectivity-profile' { Add-AaLink $i 'transit-gateway' (Find-Deep $i.Obj '(?i)^transitGateway(Name|Ref)?$') 'uses-transit-gateway' }
+            'namespace-class' {
+                # VM classes, storage classes and content libraries a namespace class offers, by exact name in its JSON
+                $json = ConvertTo-Json -InputObject $i.Obj -Depth 30 -Compress
+                foreach ($t in @($inventory | Where-Object { $_.Kind -in @('vm-class', 'storage-class', 'content-library') -and $_.Name.Length -ge 2 })) {
+                    if ($json.Contains('"' + $t.Name + '"')) {
+                        $rel = switch ($t.Kind) { 'vm-class' { 'offers-vm-class' } 'storage-class' { 'offers-storage-class' } default { 'offers-content-library' } }
+                        Add-Link $i.Key $t.Key $rel
+                    }
+                }
+            }
+        }
+    }
 }
 
 # Infrastructure: account, tags
@@ -809,7 +1137,7 @@ function Expand-Selection {
     while ($changed) {
         $changed = $false
         foreach ($l in $links.ToArray()) {
-            if ($selected.ContainsKey($l.from) -and -not $selected.ContainsKey($l.to) -and $l.rel -notin @('from-source', 'applies-to', 'has-tag', 'needs-tag', 'in-account')) {
+            if ($selected.ContainsKey($l.from) -and -not $selected.ContainsKey($l.to) -and $l.rel -notin @('from-source', 'applies-to', 'has-tag', 'needs-tag', 'in-account', 'in-project')) {
                 $selected[$l.to] = $true; $changed = $true
             }
         }
@@ -882,7 +1210,7 @@ $stamp = Get-Date -Format 'yyyyMMdd'
 if (-not $OutputPath) { $OutputPath = (Get-Location).Path }
 # Resolve to a full path: .NET file calls in Windows PowerShell do not follow the PowerShell location
 $OutputPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputPath)
-$orgDir = Join-Path $OutputPath "VM Apps - $(ConvertTo-SafeName $Organization)"
+$orgDir = Join-Path $OutputPath "$OrgLabel - $(ConvertTo-SafeName $Organization)"
 if (-not (Test-Path $orgDir)) { [void](New-Item -ItemType Directory -Path $orgDir -Force) }
 $baseName = "$(ConvertTo-SafeName $Organization)_$stamp"
 $name = $baseName; $n = 1
@@ -896,6 +1224,15 @@ $pathByKey = @{}
 $script:UsedFabricNets = @{}
 
 $abxExt = @{ python = '.py'; nodejs = '.js'; powershell = '.ps1' }
+$AllAppsFolders = @{
+    'project' = 'projects'; 'region' = 'infrastructure/regions'; 'zone' = 'infrastructure/zones'
+    'vm-class' = 'infrastructure/vm-classes'; 'storage-class' = 'infrastructure/storage-classes'
+    'content-library' = 'content-libraries'; 'content-library-item' = 'content-libraries/items'
+    'namespace' = 'namespaces'; 'namespace-class' = 'namespace-classes'
+    'vpc' = 'networking/vpcs'; 'connectivity-profile' = 'networking/connectivity-profiles'
+    'transit-gateway' = 'networking/transit-gateways'; 'ip-block' = 'networking/ip-blocks'; 'ip-quota' = 'networking/ip-quotas'
+    'user' = 'access/users'; 'group' = 'access/groups'; 'role' = 'access/roles'; 'service-account' = 'access/service-accounts'
+}
 $runtimeKeyFn = { param($r) $x = "$r".ToLowerInvariant(); foreach ($k in $abxExt.Keys) { if ($x.StartsWith($k)) { return $k } }; return $null }
 
 foreach ($i in @($inventory | Where-Object { $selected.ContainsKey($_.Key) })) {
@@ -1019,6 +1356,16 @@ foreach ($i in @($inventory | Where-Object { $selected.ContainsKey($_.Key) })) {
             Save-Json $mainPath $d; $files.Add($mainPath)
             $meta.resourceType = Get-P $d @('resourceType'); $meta.runnableType = Get-P $d.runnableItem @('type'); $meta.runnableId = Get-P $d.runnableItem @('id')
             if ($meta.runnableType -match 'vro' -and $meta.runnableId) { Add-Link $i.Key "vro-workflow|$($meta.runnableId)" 'runs' }
+        }
+        # All Apps objects: one JSON file each, as the API returned it
+        { $AllAppsFolders.ContainsKey($_) } {
+            $mainPath = Get-ObjPath $AllAppsFolders[$i.Kind] $i.Name $i.Id '.json'
+            Save-Json $mainPath $d; $files.Add($mainPath)
+            if ($i.Detail) { $meta.detail = $i.Detail }
+            if ($i.Obj.PSObject.Properties['kind'] -and $i.Obj.PSObject.Properties['metadata']) {
+                $meta.kind = Get-P $i.Obj @('kind'); $meta.apiVersion = Get-P $i.Obj @('apiVersion')
+                $meta.namespace = Get-P (Get-P $i.Obj @('metadata')) @('namespace')
+            }
         }
     }
     $pathByKey[$i.Key] = $mainPath
@@ -1162,7 +1509,8 @@ $manifest = [ordered]@{
     tool          = [ordered]@{ name = $ToolName; version = $ToolVersion }
     source        = [ordered]@{
         product      = 'VCF Automation'
-        orgType      = 'VM Apps'
+        orgType      = $OrgLabel
+        orgTypeDetection = $ok.How
         fqdn         = $Fqdn
         organization = $Organization
         apiVersion   = $apiVersion
@@ -1179,6 +1527,7 @@ $manifest = [ordered]@{
     vroWorkflows  = $vroLookup.ToArray()
     log           = $script:Log.ToArray()
 }
+if ($IsAllApps) { $manifest.cciSummary = $cciSummary.ToArray() }
 Save-Json 'manifest.json' $manifest
 
 # =====================================================================================

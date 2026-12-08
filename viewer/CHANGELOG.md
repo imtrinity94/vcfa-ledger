@@ -2,6 +2,10 @@
 
 Year-based versions (YEAR.MINOR.PATCH), single source in `package.json`.
 
+## 2026.11.2 - 2026-12-08
+
+- Overview: the heading names the organization type from the package (VM Apps or All Apps) instead of always "VM Apps". All Apps packages from collector 2026.5.0 open with their design content; pages for regions, namespaces, networking and access come next
+
 ## 2026.11.1 - 2026-11-20
 
 - Request form preview: bound defaults are shown readably (`"lab-" + vmName` instead of raw JSON)
