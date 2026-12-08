@@ -55,6 +55,20 @@ const tagChips = (o: LedgerObject) => {
 const ACCOUNT_TYPES: Record<string, string> = { vsphere: "vCenter", nsxt: "NSX", nsxv: "NSX-V", vmc: "VMware Cloud on AWS", aws: "AWS", azure: "Azure", gcp: "GCP", vcf: "VCF" };
 
 // ---- All Apps (collector 2026.5.0+)
+/** Role names of a user or service account (roleEntityRefs on users, roles on service accounts, role on older ones). */
+const roleNames = (j: J): string[] => {
+  const list = ((j.roles ?? j.roleEntityRefs) as J[] | undefined) ?? (j.role ? [j.role as J] : []);
+  return list.map((r) => str(r?.name ?? r?.id)).filter(Boolean);
+};
+/** Every role on its own line, as the portal shows them in full on the detail pane. */
+const roleList = (names: string[]) => (
+  <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+    {names.map((n) => (
+      <span key={n}>{n}</span>
+    ))}
+  </div>
+);
+const titleCase = (v: string) => (v && v === v.toUpperCase() ? v.charAt(0) + v.slice(1).toLowerCase() : v);
 const yn = (v: unknown) => (v === true ? "Yes" : v === false ? "No" : "");
 const cciCreated = (_o: LedgerObject, j: J) => fmt(metaOf(j).creationTimestamp);
 /** Columns for Kubernetes-style objects from the Cloud Consumption Interface. */
@@ -145,7 +159,8 @@ const AA_COLS: Partial<Record<Kind, Col[]>> = {
   user: [
     { label: "User Name", get: (o) => o.name },
     { label: "Full Name", get: (_o, j) => str(j.fullName) },
-    { label: "Roles", get: (_o, j) => aa.names(j.roleEntityRefs) },
+    { label: "Email", get: (_o, j) => str(j.email) },
+    { label: "Roles", get: (_o, j) => roleNames(j).join(", "), render: (_o, j) => roleList(roleNames(j)) },
     { label: "Provider", get: (_o, j) => str(j.providerType) },
     { label: "Enabled", get: (_o, j) => yn(j.enabled) },
   ],
@@ -187,9 +202,11 @@ const AA_COLS: Partial<Record<Kind, Col[]>> = {
   ],
   "service-account": [
     { label: "Name", get: (o) => o.name },
-    { label: "Role", get: (_o, j) => str((j.role as J | undefined)?.name) },
-    { label: "Status", get: (_o, j) => str(j.status), render: (_o, j) => statusChip(str(j.status)) },
+    { label: "Role", get: (_o, j) => roleNames(j).join(", "), render: (_o, j) => roleList(roleNames(j)) },
+    { label: "Status", get: (_o, j) => titleCase(str(j.status)), render: (_o, j) => statusChip(titleCase(str(j.status))) },
     { label: "Software ID", get: (_o, j) => str(j.softwareId) },
+    { label: "Client URI", get: (_o, j) => str(j.uri) },
+    { label: "Software Version", get: (_o, j) => str(j.softwareVersion) },
   ],
 };
 

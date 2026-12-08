@@ -2,6 +2,10 @@
 
 Year-based versions (YEAR.MINOR.PATCH), single source in `package.json`.
 
+## 2026.13.1 - 2026-12-08
+
+- All Apps: Service Accounts list shows every role (one per line), plus Client URI and Software Version, like the portal; Users list shows every role the same way, and an Email column
+
 ## 2026.13.0 - 2026-12-08
 
 - All Apps, Administer: Connections (Integrations, Identity Providers) and Certificates & Secrets (Secrets) pages, from collector 2026.7.0. Secret pages say plainly that values are never exported
