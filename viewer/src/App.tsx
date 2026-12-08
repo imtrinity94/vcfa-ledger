@@ -8,7 +8,7 @@ import { ExportDocs } from "./components/ExportDocs";
 import { fetchPackage, shareLink } from "./lib/fetchPackage";
 import { Catalog } from "./components/vcfa/Catalog";
 import { VNav } from "./components/vcfa/VNav";
-import { ListPage, pageCount } from "./components/vcfa/ListPage";
+import { ListPage, pageCount, rememberTab } from "./components/vcfa/ListPage";
 import { firstPage, getSections, isAllAppsLayout, pageForKind, pageInfo, setLayoutFor, visibleSections, type PageId, type SectionId } from "./lib/sections";
 import { BackToTop } from "./components/BackToTop";
 import { Logo } from "./components/Icons";
@@ -386,7 +386,11 @@ export default function App() {
               {view.kind === "page" && view.page !== "catalog" && view.page !== "aa-catalog" && <ListPage page={view.page} ledger={ledger} onNav={(key) => go({ kind: "object", key })} />}
               {view.kind === "object" && obj && (
                 <>
-                  <button className="vx-link vl-back" onClick={() => go({ kind: "page", page: activePage ?? "catalog" })}>
+                  <button className="vx-link vl-back" onClick={() => {
+                    // a tabbed page opens on this object's tab
+                    if (activePage && obj) rememberTab(activePage, obj.type);
+                    go({ kind: "page", page: activePage ?? "catalog" });
+                  }}>
                     ‹ {activePage ? pageInfo(activePage).item.label : "Back"}
                   </button>
                   <ObjectView key={obj.key} o={obj} ledger={ledger} onNav={(key) => go({ kind: "object", key })} />

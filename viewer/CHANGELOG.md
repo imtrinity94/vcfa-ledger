@@ -2,6 +2,13 @@
 
 Year-based versions (YEAR.MINOR.PATCH), single source in `package.json`.
 
+## 2026.14.0 - 2026-12-08
+
+- All Apps pages use the portal's sub-tabs instead of one left-nav entry per object type: Access Control (Users, Groups, Roles, Service Accounts), Connections (Integrations, Identity Providers), Certificates & Secrets (Secrets), Policies, Regions (Regions, Zones), Virtual Private Clouds (VPCs, Connectivity Profiles), Transit Gateways (Transit Gateways, External Connections) and IP Management (IP Address Blocks, IP Quotas). Extra types the portal has no tab for (project roles, NAT rules, static routes, limits ...) get a tab only when the package has some
+- The last tab used is remembered, and the back link from an object returns to its tab
+- Users list uses the portal's columns: User Name, Full Name, Email, State, Locked, Effective Roles, Provider Type, Stranded
+- Exported documentation keeps one chapter per tab
+
 ## 2026.13.1 - 2026-12-08
 
 - All Apps: Service Accounts list shows every role (one per line), plus Client URI and Software Version, like the portal; Users list shows every role the same way, and an Email column

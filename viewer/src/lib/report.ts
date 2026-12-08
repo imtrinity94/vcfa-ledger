@@ -528,7 +528,8 @@ export function buildReport(l: Ledger, red: (t: string) => string): ReportDoc {
   const done = new Set<Kind>();
   for (const sec of getSections()) {
     if (sec.id === "home") continue;
-    const items = sec.nav.flatMap((g) => g.items).filter((it) => (it.kind ? !done.has(it.kind) && l.objects.some((o) => o.type === it.kind) : it.page === "event-topics" && l.topics.size > 0));
+    // a tabbed page (e.g. Access Control) becomes one chapter per tab
+    const items = sec.nav.flatMap((g) => g.items).flatMap((it) => (it.tabs ? it.tabs.map((t) => ({ ...it, kind: t.kind, label: t.label, tabs: undefined })) : [it])).filter((it) => (it.kind ? !done.has(it.kind) && l.objects.some((o) => o.type === it.kind) : it.page === "event-topics" && l.topics.size > 0));
     if (!items.length) continue;
     h(1, sec.label);
     for (const it of items) {

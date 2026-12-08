@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { policyTypeLabel, readJson, relLabel, vroStatus, type Ledger, type LedgerObject, type Kind } from "../../lib/ledger";
-import { pageInfo, type PageId } from "../../lib/sections";
+import { itemKinds, pageInfo, type PageId } from "../../lib/sections";
 import { ItemIcon } from "./Catalog";
 import { aa, cciSummary, conditionStatus, metaOf, specOf } from "../../lib/allapps";
 
@@ -68,6 +68,11 @@ const roleList = (names: string[]) => (
     ))}
   </div>
 );
+/** Effective roles of a user (own and inherited from groups), falling back to its own roles. */
+const effRoles = (j: J): string[] => {
+  const list = (j.effectiveRoleEntityRefs as J[] | undefined) ?? [];
+  return list.length ? list.map((r) => str(r?.name ?? r?.id)).filter(Boolean) : roleNames(j);
+};
 const titleCase = (v: string) => (v && v === v.toUpperCase() ? v.charAt(0) + v.slice(1).toLowerCase() : v);
 const yn = (v: unknown) => (v === true ? "Yes" : v === false ? "No" : "");
 const cciCreated = (_o: LedgerObject, j: J) => fmt(metaOf(j).creationTimestamp);
@@ -158,11 +163,13 @@ const AA_COLS: Partial<Record<Kind, Col[]>> = {
   "project-role-binding": cciCols("project-role-binding", "Binding"),
   user: [
     { label: "User Name", get: (o) => o.name },
-    { label: "Full Name", get: (_o, j) => str(j.fullName) },
-    { label: "Email", get: (_o, j) => str(j.email) },
-    { label: "Roles", get: (_o, j) => roleNames(j).join(", "), render: (_o, j) => roleList(roleNames(j)) },
-    { label: "Provider", get: (_o, j) => str(j.providerType) },
-    { label: "Enabled", get: (_o, j) => yn(j.enabled) },
+    { label: "Full Name", get: (_o, j) => str(j.fullName) || "-" },
+    { label: "Email", get: (_o, j) => str(j.email) || "-" },
+    { label: "State", get: (_o, j) => (j.enabled === false ? "Disabled" : "Enabled") },
+    { label: "Locked", get: (_o, j) => (j.locked ? "Locked" : "Unlocked") },
+    { label: "Effective Roles", get: (_o, j) => effRoles(j).join(", "), render: (_o, j) => roleList(effRoles(j)) },
+    { label: "Provider Type", get: (_o, j) => titleCase(str(j.providerType)) },
+    { label: "Stranded", get: (_o, j) => (j.stranded ? "Yes" : "No") },
   ],
   group: [
     { label: "Name", get: (o) => o.name },
@@ -350,13 +357,16 @@ function Grid({ cols, rows, empty }: { cols: { label: string }[]; rows: { key: s
   );
 }
 
-function Head({ title, count, q, setQ, extra }: { title: string; count: number; q: string; setQ: (s: string) => void; extra?: ReactNode }) {
+function Head({ title, count, q, setQ, extra, embedded }: { title: string; count: number; q: string; setQ: (s: string) => void; extra?: ReactNode; embedded?: boolean }) {
   return (
     <div className="vl-headbar">
-      <h2 className="vc-title">
-        {title} <span className="vc-count">{count}</span>
-      </h2>
-      <span className="vc-ro">Read-only</span>
+      {/* inside a tabbed page the tab names the list, as in the portal */}
+      {!embedded && (
+        <h2 className="vc-title">
+          {title} <span className="vc-count">{count}</span>
+        </h2>
+      )}
+      {!embedded && <span className="vc-ro">Read-only</span>}
       {extra}
       <div className="spacer" />
       <label className="vc-search">
@@ -370,7 +380,7 @@ function Head({ title, count, q, setQ, extra }: { title: string; count: number; 
   );
 }
 
-function ObjectList({ kind, title, ledger, onNav }: { kind: Kind; title: string; ledger: Ledger; onNav: (k: string) => void }) {
+function ObjectList({ kind, title, ledger, onNav, embedded }: { kind: Kind; title: string; ledger: Ledger; onNav: (k: string) => void; embedded?: boolean }) {
   const cols = COLS[kind] ?? [{ label: "Name", get: (o: LedgerObject) => o.name }];
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<{ i: number; dir: 1 | -1 }>({ i: 0, dir: 1 });
@@ -387,6 +397,7 @@ function ObjectList({ kind, title, ledger, onNav }: { kind: Kind; title: string;
   return (
     <div className="vl">
       <Head
+        embedded={embedded}
         title={title}
         count={all.length}
         q={q}
@@ -666,8 +677,60 @@ function ListPageInner({ page, ledger, onNav }: { page: PageId; ledger: Ledger; 
   if (page === "flavor-mappings") return <MappingList kind="flavor-profile" title="Flavor Mappings" ledger={ledger} onNav={onNav} />;
   if (page === "event-topics") return <EventTopics ledger={ledger} onNav={onNav} />;
   if (page === "workflows" || page === "orch-workflows") return <VroWorkflows ledger={ledger} onNav={onNav} title="Workflows" />;
+  if (item.tabs) return <TabbedList key={page} page={page} ledger={ledger} onNav={onNav} />;
   if (!item.kind) return null;
   return <ObjectList key={page} kind={item.kind} title={item.label === "Definitions" ? "Policy Definitions" : item.label === "IP Management" ? "IP Address Blocks" : item.label} ledger={ledger} onNav={onNav} />;
+}
+
+const tabKey = (page: PageId) => `vcfa-ledger-tab-${page}`;
+
+/** A portal page with sub-tabs (Access Control: Users, Groups, Roles, Service Accounts ...), one object type per tab. */
+function TabbedList({ page, ledger, onNav }: { page: PageId; ledger: Ledger; onNav: (k: string) => void }) {
+  const { item } = pageInfo(page);
+  const tabs = (item.tabs ?? []).filter((t) => !t.optional || ledger.objects.some((o) => o.type === t.kind));
+  const [tab, setTabState] = useState(() => {
+    let saved = "";
+    try {
+      saved = sessionStorage.getItem(tabKey(page)) ?? "";
+    } catch {
+      /* storage blocked: start on the first tab */
+    }
+    return tabs.some((t) => t.kind === saved) ? saved : tabs[0]?.kind ?? "";
+  });
+  const setTab = (k: string) => {
+    setTabState(k);
+    try {
+      sessionStorage.setItem(tabKey(page), k);
+    } catch {
+      /* not remembered */
+    }
+  };
+  const cur = tabs.find((t) => t.kind === tab) ?? tabs[0];
+  return (
+    <>
+      <div className="vl-headbar">
+        <h2 className="vc-title">{item.label}</h2>
+        <span className="vc-ro">Read-only</span>
+      </div>
+      <div className="rq-tabs" role="tablist">
+        {tabs.map((t) => (
+          <button key={t.kind} role="tab" aria-selected={t.kind === cur?.kind} className={`rq-tab ${t.kind === cur?.kind ? "on" : ""}`} onClick={() => setTab(t.kind)}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {cur && <ObjectList key={cur.kind} kind={cur.kind} title={cur.label} ledger={ledger} onNav={onNav} embedded />}
+    </>
+  );
+}
+
+/** Opening an object from elsewhere and coming back lands on its tab. */
+export function rememberTab(page: PageId, kind: string) {
+  try {
+    sessionStorage.setItem(tabKey(page), kind);
+  } catch {
+    /* not remembered */
+  }
 }
 
 /** Counts for the left nav badges. */
@@ -681,6 +744,6 @@ export function pageCount(page: PageId, ledger: Ledger): number | undefined {
     }
     return s.size;
   }
-  const k = pageInfo(page).item.kind;
-  return k ? ledger.objects.filter((o) => o.type === k).length : undefined;
+  const kinds = itemKinds(pageInfo(page).item);
+  return kinds.length ? ledger.objects.filter((o) => (kinds as string[]).includes(o.type)).length : undefined;
 }

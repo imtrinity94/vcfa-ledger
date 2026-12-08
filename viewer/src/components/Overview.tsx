@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { KINDS, solutions, type Ledger } from "../lib/ledger";
 import { KindIcon } from "./Icons";
-import { getSections, isAllAppsLayout } from "../lib/sections";
+import { getSections, isAllAppsLayout, itemKinds } from "../lib/sections";
 
 function fmtDate(s?: string) {
   if (!s) return "";
@@ -15,7 +15,7 @@ const CORE_AA = new Set<string>(["template", "catalog-item", "project", "region"
 export function Overview({ ledger, onNav, onCatalog }: { ledger: Ledger; onNav: (key: string) => void; onCatalog: () => void }) {
   const m = ledger.manifest;
   // tiles for the object types of this organization type (VM Apps or All Apps)
-  const layoutKinds = useMemo(() => new Set<string>(getSections().flatMap((sec) => sec.nav.flatMap((g) => g.items.map((it) => it.kind ?? "")))), [ledger]);
+  const layoutKinds = useMemo(() => new Set<string>(getSections().flatMap((sec) => sec.nav.flatMap((g) => g.items.flatMap((it) => itemKinds(it) as string[])))), [ledger]);
   const sols = useMemo(() => solutions(ledger), [ledger]);
   const deps = ledger.objects.filter((o) => o.selectedBy === "dependency").length;
   const log = m.log ?? [];

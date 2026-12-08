@@ -64,12 +64,23 @@ export type PageId =
   | "aa-identity-providers"
   | "aa-secrets";
 
+export interface NavTab {
+  label: string;
+  kind: Kind;
+  /** hidden when the package has none (tabs the portal doesn't have, kept so nothing is lost) */
+  optional?: boolean;
+}
 export interface NavItem {
   page: PageId;
   label: string;
   /** objects shown on this page */
   kind?: Kind;
+  /** a page with sub-tabs, one object type per tab (e.g. Access Control: Users, Groups, Roles, Service Accounts) */
+  tabs?: NavTab[];
 }
+
+/** Object types shown by a nav item: its tabs, or its single kind. */
+export const itemKinds = (it: NavItem): Kind[] => (it.tabs ? it.tabs.map((t) => t.kind) : it.kind ? [it.kind] : []);
 export interface NavGroup {
   label: string;
   icon: string;
@@ -210,16 +221,28 @@ const AA_SECTIONS: Section[] = [
         label: "Policies",
         icon: I.policy,
         items: [
-          { page: "aa-policies", label: "Definitions", kind: "policy" },
-          { page: "aa-k8s-policies", label: "Kubernetes Policies", kind: "k8s-policy" },
+          {
+            page: "aa-policies",
+            label: "Policies",
+            tabs: [
+              { label: "Definitions", kind: "policy" },
+              { label: "Kubernetes Policies", kind: "k8s-policy", optional: true },
+            ],
+          },
         ],
       },
       {
         label: "Regions",
         icon: I.region,
         items: [
-          { page: "aa-regions", label: "Regions", kind: "region" },
-          { page: "aa-zones", label: "Zones", kind: "zone" },
+          {
+            page: "aa-regions",
+            label: "Regions",
+            tabs: [
+              { label: "Regions", kind: "region" },
+              { label: "Zones", kind: "zone" },
+            ],
+          },
         ],
       },
       { label: "Namespaces", icon: I.namespace, items: [{ page: "aa-namespaces", label: "Namespaces", kind: "namespace" }] },
@@ -228,18 +251,42 @@ const AA_SECTIONS: Section[] = [
         label: "Networking",
         icon: I.network,
         items: [
-          { page: "aa-subnets", label: "Subnets", kind: "subnet" },
-          { page: "aa-subnet-sets", label: "Subnet Sets", kind: "subnet-set" },
-          { page: "aa-vpcs", label: "Virtual Private Clouds", kind: "vpc" },
-          { page: "aa-connectivity-profiles", label: "Connectivity Profiles", kind: "connectivity-profile" },
-          { page: "aa-service-profiles", label: "VPC Service Profiles", kind: "vpc-service-profile" },
-          { page: "aa-transit-gateways", label: "Transit Gateways", kind: "transit-gateway" },
-          { page: "aa-gateway-connections", label: "Gateway Connections", kind: "gateway-connection" },
-          { page: "aa-static-routes", label: "Static Routes", kind: "static-route" },
-          { page: "aa-nat-rules", label: "NAT Rules", kind: "nat-rule" },
-          { page: "aa-ip-blocks", label: "IP Management", kind: "ip-block" },
-          { page: "aa-ip-quotas", label: "IP Quotas", kind: "ip-quota" },
-          { page: "aa-limits", label: "Limits", kind: "network-limit" },
+          {
+            page: "aa-subnets",
+            label: "Subnets",
+            tabs: [
+              { label: "Subnets", kind: "subnet" },
+              { label: "Subnet Sets", kind: "subnet-set", optional: true },
+            ],
+          },
+          {
+            page: "aa-vpcs",
+            label: "Virtual Private Clouds",
+            tabs: [
+              { label: "VPCs", kind: "vpc" },
+              { label: "Connectivity Profiles", kind: "connectivity-profile" },
+              { label: "DHCP Settings", kind: "vpc-service-profile", optional: true },
+              { label: "NAT Rules", kind: "nat-rule", optional: true },
+            ],
+          },
+          {
+            page: "aa-transit-gateways",
+            label: "Transit Gateways",
+            tabs: [
+              { label: "Transit Gateways", kind: "transit-gateway" },
+              { label: "External Connections", kind: "gateway-connection" },
+              { label: "Static Routes", kind: "static-route", optional: true },
+            ],
+          },
+          {
+            page: "aa-ip-blocks",
+            label: "IP Management",
+            tabs: [
+              { label: "IP Address Blocks", kind: "ip-block" },
+              { label: "IP Quotas", kind: "ip-quota" },
+              { label: "Limits", kind: "network-limit", optional: true },
+            ],
+          },
         ],
       },
       {
@@ -262,29 +309,45 @@ const AA_SECTIONS: Section[] = [
         label: "Access Control",
         icon: I.access,
         items: [
-          { page: "aa-users", label: "Users", kind: "user" },
-          { page: "aa-groups", label: "Groups", kind: "group" },
-          { page: "aa-roles", label: "Roles", kind: "role" },
-          { page: "aa-service-accounts", label: "Service Accounts", kind: "service-account" },
-          { page: "aa-project-roles", label: "Project Roles", kind: "project-role" },
-          { page: "aa-project-role-bindings", label: "Project Role Bindings", kind: "project-role-binding" },
+          {
+            page: "aa-users",
+            label: "Access Control",
+            tabs: [
+              { label: "Users", kind: "user" },
+              { label: "Groups", kind: "group" },
+              { label: "Roles", kind: "role" },
+              { label: "Service Accounts", kind: "service-account" },
+              { label: "Project Roles", kind: "project-role", optional: true },
+              { label: "Project Role Bindings", kind: "project-role-binding", optional: true },
+            ],
+          },
         ],
       },
       {
         label: "Connections",
         icon: I.connect,
         items: [
-          { page: "aa-integrations", label: "Integrations", kind: "integration" },
-          { page: "aa-identity-providers", label: "Identity Providers", kind: "identity-provider" },
+          {
+            page: "aa-integrations",
+            label: "Connections",
+            tabs: [
+              { label: "Integrations", kind: "integration" },
+              { label: "Identity Providers", kind: "identity-provider" },
+            ],
+          },
         ],
       },
-      { label: "Certificates & Secrets", icon: I.key, items: [{ page: "aa-secrets", label: "Secrets", kind: "secret" }] },
+      {
+        label: "Certificates & Secrets",
+        icon: I.key,
+        items: [{ page: "aa-secrets", label: "Certificates & Secrets", tabs: [{ label: "Secrets", kind: "secret" }] }],
+      },
     ],
   },
 ];
 
 /** Pages that stay in the left navigation even when the package has nothing for them (All Apps hides empty extras). */
-const AA_ALWAYS = new Set<PageId>(["aa-catalog", "aa-blueprints", "aa-vm-images", "aa-content-libraries", "aa-vm-classes", "aa-storage-classes", "aa-projects", "aa-policies", "aa-regions", "aa-zones", "aa-namespaces", "aa-namespace-classes", "aa-subnets", "aa-vpcs", "aa-transit-gateways", "aa-ip-blocks", "aa-dfw", "aa-gfw", "aa-security-profiles", "aa-security-groups", "aa-users", "aa-groups", "aa-roles", "aa-service-accounts", "aa-integrations", "aa-identity-providers", "aa-secrets"]);
+const AA_ALWAYS = new Set<PageId>(["aa-catalog", "aa-blueprints", "aa-vm-images", "aa-content-libraries", "aa-vm-classes", "aa-storage-classes", "aa-projects", "aa-policies", "aa-regions", "aa-zones", "aa-namespaces", "aa-namespace-classes", "aa-subnets", "aa-vpcs", "aa-transit-gateways", "aa-ip-blocks", "aa-dfw", "aa-gfw", "aa-security-profiles", "aa-security-groups", "aa-users", "aa-integrations", "aa-secrets"]);
 
 let ACTIVE: Section[] = VM_SECTIONS;
 let ALL_APPS = false;
@@ -321,7 +384,7 @@ export const firstPage = (s: Section): PageId | undefined => s.nav[0]?.items[0]?
 
 /** The list page an object of this kind belongs to (keeps the current tab when it has one). */
 export function pageForKind(kind: Kind, current?: SectionId): PageId {
-  const pick = (s: Section) => s.nav.flatMap((g) => g.items).find((it) => it.kind === kind)?.page;
+  const pick = (s: Section) => s.nav.flatMap((g) => g.items).find((it) => itemKinds(it).includes(kind))?.page;
   if (current) {
     const p = pick(sectionOf(current));
     if (p) return p;
