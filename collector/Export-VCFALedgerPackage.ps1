@@ -6,7 +6,7 @@
 .DESCRIPTION
     Logs into one organization, works out whether it is a VM Apps or an All Apps
     organization (override with -OrgType), and captures, read-only (GET calls only; with
-    -IncludeUtilization on an All Apps org, also three read-only utilization metrics requests):
+    -IncludeUtilization on an All Apps org, also four read-only metrics requests):
       - Cloud templates (current content + every version)
       - Catalog content sources, catalog items and their custom request forms
       - Policies (approval, lease, day-2 actions, content sharing, quota, limits ...)
@@ -38,7 +38,9 @@
     export time (CPU, memory, storage per organization, project and supervisor namespace), the
     numbers the portal shows on the Projects page. The Cloud Consumption Interface serves them
     as a UtilizationMetricsRequest, which is a POST: the request is computed and answered, nothing
-    is created or changed (the portal sends the same request on every page load).
+    is created or changed (the portal sends the same request on every page load). It also sends a
+    SupervisorNamespaceMetricsRequest for the used CPU, memory and storage of each supervisor
+    namespace, the figures the portal's Namespaces page shows.
 
     Runs on Windows PowerShell 5.1 (also works on PowerShell 7).
 
@@ -80,7 +82,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ToolName    = 'VCFA Ledger Collector'
-$ToolVersion = '2026.9.1'
+$ToolVersion = '2026.10.0'
 $FormatVersion = '1.0'
 
 # =====================================================================================
@@ -308,6 +310,30 @@ function Get-Utilization([string]$ResourceType) {
             $r = Invoke-RestMethod @wo -Method Post -Uri $uri -ContentType 'application/json' -Body $body `
                 -Headers @{ Authorization = "Bearer $($script:Conn.Token)"; Accept = 'application/json' }
             return (Get-P (Get-P $r @('status')) @('stats'))
+        }
+        catch {
+            if ($attempt -eq 0 -and (Get-StatusCode $_) -eq 401) { $script:Conn.Token = Connect-Vcfa; continue }
+            throw
+        }
+    }
+}
+
+# What the portal's Namespaces page shows as "used": CPU and memory per zone, storage per storage class.
+# A metrics request (POST, read-only in effect) for the given supervisor namespaces.
+function Get-NamespaceMetrics($Refs) {
+    $wo = Get-WebOpts
+    $body = [ordered]@{
+        apiVersion = 'infrastructure.cci.vmware.com/v1alpha1'
+        kind       = 'SupervisorNamespaceMetricsRequest'
+        metadata   = [ordered]@{ name = 'vcfa-ledger-namespace-metrics' }
+        spec       = [ordered]@{ supervisorNamespaceRefs = @($Refs) }
+    } | ConvertTo-Json -Depth 6 -Compress
+    $uri = "$($script:Conn.Base)/cci/kubernetes/apis/infrastructure.cci.vmware.com/v1alpha1/supervisornamespacemetricsrequests"
+    for ($attempt = 0; $attempt -lt 2; $attempt++) {
+        try {
+            $r = Invoke-RestMethod @wo -Method Post -Uri $uri -ContentType 'application/json' -Body $body `
+                -Headers @{ Authorization = "Bearer $($script:Conn.Token)"; Accept = 'application/json' }
+            return , @(Get-P (Get-P $r @('status')) @('items'))
         }
         catch {
             if ($attempt -eq 0 -and (Get-StatusCode $_) -eq 401) { $script:Conn.Token = Connect-Vcfa; continue }
@@ -952,6 +978,26 @@ if ($IsAllApps) {
             }
             catch {
                 Add-Log "Utilization ($rt)" $ep 'FAILED' 0 (Get-ErrMsg $_)
+                Write-Host "FAILED  $(Get-ErrMsg $_)" -ForegroundColor Yellow
+            }
+        }
+        # per-namespace used CPU / memory / storage, the figures the portal's Namespaces page shows
+        $nsRefs = @(@($aaCci) | Where-Object { $_ -and "$($_.kind)" -eq 'SupervisorNamespace' } | ForEach-Object { @($_.items) } | Where-Object { $_ } | ForEach-Object {
+            $md = Get-P $_ @('metadata')
+            [ordered]@{ name = "$(Get-P $md @('name'))"; namespace = "$(Get-P $md @('namespace'))" }
+        } | Where-Object { $_.name })
+        # the same namespace can be listed under two API versions
+        $seen = @{}; $nsRefs = @($nsRefs | Where-Object { $k = "$($_.namespace)/$($_.name)"; if ($seen[$k]) { $false } else { $seen[$k] = $true; $true } })
+        if ($nsRefs.Count) {
+            $ep = '/cci/kubernetes/apis/infrastructure.cci.vmware.com/v1alpha1/supervisornamespacemetricsrequests'
+            Write-Host ('  {0,-25} ' -f 'Namespace metrics') -NoNewline
+            try {
+                $aaUtil['namespaceMetrics'] = Get-NamespaceMetrics $nsRefs
+                Add-Log 'Namespace metrics' $ep 'OK' @($aaUtil['namespaceMetrics']).Count ''
+                Write-Host 'OK' -ForegroundColor Green
+            }
+            catch {
+                Add-Log 'Namespace metrics' $ep 'FAILED' 0 (Get-ErrMsg $_)
                 Write-Host "FAILED  $(Get-ErrMsg $_)" -ForegroundColor Yellow
             }
         }

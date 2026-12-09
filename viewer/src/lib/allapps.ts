@@ -150,6 +150,44 @@ export interface Utilization {
   org?: UtilRow;
   projects: UtilRow[];
   namespaces: UtilRow[];
+  /** used CPU / memory / storage per supervisor namespace (SupervisorNamespaceMetricsRequest, collector 2026.10.0+) */
+  nsMetrics?: NsMetric[];
+}
+export interface NsMetric {
+  name: string;
+  project: string;
+  /** MHz, summed over zones; undefined when a zone gave no figure */
+  cpuMHz?: number;
+  /** GiB */
+  memoryGiB?: number;
+  /** GiB, summed over storage classes */
+  storageGiB?: number;
+}
+/** A Kubernetes quantity: CPU in MHz ("180M") or memory / storage in GiB ("430Mi"). NaN when unreadable. */
+export function qty(v: unknown, as: "MHz" | "GiB"): number {
+  const m = /^([\d.]+)\s*([a-zA-Z]*)$/.exec(str(v).trim());
+  if (!m) return NaN;
+  const n = Number(m[1]);
+  const u = m[2];
+  if (as === "MHz") return u === "" || u === "M" || u === "MHz" ? n : u === "G" || u === "GHz" ? n * 1000 : u === "k" || u === "K" ? n / 1000 : NaN;
+  const bin: Record<string, number> = { "": 1 / 1073741824, Ki: 1 / 1048576, Mi: 1 / 1024, Gi: 1, Ti: 1024, K: 1e3 / 1073741824, M: 1e6 / 1073741824, G: 1e9 / 1073741824, T: 1e12 / 1073741824 };
+  return u in bin ? n * bin[u] : NaN;
+}
+function nsMetrics(v: unknown): NsMetric[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const sum = (list: unknown, k: string, as: "MHz" | "GiB") => {
+    const a = (Array.isArray(list) ? list : []) as J[];
+    if (!a.length) return undefined;
+    const n = a.reduce((s, x) => s + qty(x[k], as), 0);
+    return isNaN(n) ? undefined : n;
+  };
+  return (v as J[]).map((x) => ({
+    name: str(x.name),
+    project: str(x.namespace),
+    cpuMHz: sum(x.zones, "cpuUsed", "MHz"),
+    memoryGiB: sum(x.zones, "memoryUsed", "GiB"),
+    storageGiB: sum(x.storageClasses, "storageUsed", "GiB"),
+  }));
 }
 
 /** One scope of a UtilizationMetricsRequest answer: cpuStats / memoryStats / storageStats / mtdPriceStats merged by resource. */
@@ -190,7 +228,7 @@ export function readUtilization(text: string | undefined): Utilization | null {
     org.cost = projects.reduce((a, p) => a + (p.cost ?? 0), 0);
     org.currency = projects.find((p) => p.currency)?.currency;
   }
-  return { capturedAt: str(j.capturedAt) || undefined, org, projects, namespaces: scopeRows(j.SupervisorNamespace) };
+  return { capturedAt: str(j.capturedAt) || undefined, org, projects, namespaces: scopeRows(j.SupervisorNamespace), nsMetrics: nsMetrics(j.namespaceMetrics) };
 }
 
 const r2 = (n: number) => Math.round(n * 100) / 100;

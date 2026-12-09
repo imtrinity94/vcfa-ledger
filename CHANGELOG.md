@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026.10.0 - 2026-12-09
+
+- -IncludeUtilization also sends a SupervisorNamespaceMetricsRequest (POST, read-only in effect) for every supervisor namespace and saves the used CPU, memory (per zone) and storage (per storage class) to `utilization.json` as `namespaceMetrics`: the figures the portal's Namespaces page shows
+- VM Apps output unchanged (mock regression diff)
+
 ## 2026.9.1 - 2026-12-08
 
 - A namespace class config is linked to its class only by an explicit class reference or owner reference; no matching by name

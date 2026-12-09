@@ -2,6 +2,11 @@
 
 Year-based versions (YEAR.MINOR.PATCH), single source in `package.json`.
 
+## 2026.20.0 - 2026-12-09
+
+- Namespaces: CPU, memory and storage "used" come from the namespace metrics the collector records (2026.10.0+ with -IncludeUtilization), shown as the portal does ("0.18 / 40 GHz") with a usage bar; older packages still show "used not captured / limit"
+- Namespace Class: when the package has no class configs (collector before 2026.9.0), the sizing columns are hidden and a note says which collector exports them, instead of a row of "Not captured" cells
+
 ## 2026.19.0 - 2026-12-09
 
 - "Best viewed on a computer" note on the start page, and a dismissible hint at the top of an open package on small screens

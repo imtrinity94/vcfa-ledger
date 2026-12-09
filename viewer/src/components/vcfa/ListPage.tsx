@@ -21,8 +21,10 @@ const fmt = (v: unknown) => {
 interface Col {
   label: string;
   get: (o: LedgerObject, j: J, l?: Ledger) => string;
-  render?: (o: LedgerObject, j: J) => ReactNode;
+  render?: (o: LedgerObject, j: J, l?: Ledger) => ReactNode;
   width?: string;
+  /** hide the column for the whole package (e.g. data this collector version did not export) */
+  hideWhen?: (l: Ledger | null) => boolean;
 }
 
 const SOURCE_TYPES: Record<string, string> = {
@@ -156,6 +158,8 @@ const advertised = (j: J): string => {
   return parts.join(", ") || "-";
 };
 
+/** True when the package holds no namespace class configs (collector before 2026.9.0): the sizing columns are hidden. */
+const noClassConfigs = (l: Ledger | null) => !!l && !l.objects.some((x) => x.type === "namespace-class-config");
 /** A namespace class's sizing from its class config, when the package has one. */
 const sizing = (o: LedgerObject, l?: Ledger | null) => {
   const r = l ? o.out.find((x) => x.rel === "sized-by") : undefined;
@@ -192,19 +196,38 @@ const qtyGiB = (v: unknown): number => {
   const mult: Record<string, number> = { Ki: 1 / 1048576, Mi: 1 / 1024, Gi: 1, Ti: 1024 };
   return Number(m[1]) * (m[2] ? mult[m[2]] : 1 / 1073741824);
 };
-/** "Not captured / 40 GHz": the used amount is not in the namespace record; the limit is. */
-const nsUse = (j: J, what: "cpu" | "memory" | "storage") => {
-  const lim = nsLimit(j, what);
-  return lim ? `${NC} / ${lim}` : NC;
+/** A namespace's used amount at export (SupervisorNamespaceMetricsRequest), in the unit its limit uses. */
+const nsUsed = (o: LedgerObject, j: J, l: Ledger | null | undefined, what: "cpu" | "memory" | "storage"): string | undefined => {
+  const m = l ? readUtilization(l.files.get("utilization.json"))?.nsMetrics?.find((x) => x.name === o.name && (!x.project || x.project === str(metaOf(j).namespace))) : undefined;
+  const v = what === "cpu" ? m?.cpuMHz : what === "memory" ? m?.memoryGiB : m?.storageGiB;
+  if (v === undefined) return undefined;
+  return what === "cpu" ? String(Math.round((v / 1000) * 100) / 100) : (Math.round(v * 100) / 100).toFixed(2);
 };
-const nsUseCell = (j: J, what: "cpu" | "memory" | "storage") => {
+/** As the portal writes it: "0.12 / 40 GHz"; the used part is "Not captured" when the package has no metrics. */
+const nsUse = (o: LedgerObject, j: J, l: Ledger | null | undefined, what: "cpu" | "memory" | "storage") => {
   const lim = nsLimit(j, what);
-  return lim ? (
-    <span>
-      <span className="vl-nc" title="The used amount is not in the namespace record">used {NC.toLowerCase()}</span> / {lim}
+  const used = nsUsed(o, j, l, what);
+  if (!lim) return NC;
+  const [n, unit] = lim.split(" ");
+  return used !== undefined ? `${used} / ${n} ${unit}` : `${NC} / ${lim}`;
+};
+const nsUseCell = (o: LedgerObject, j: J, l: Ledger | null | undefined, what: "cpu" | "memory" | "storage") => {
+  const lim = nsLimit(j, what);
+  if (!lim) return ncCell(NC);
+  const used = nsUsed(o, j, l, what);
+  const [n, unit] = lim.split(" ");
+  if (used === undefined)
+    return (
+      <span>
+        <span className="vl-nc" title="Run the collector 2026.10.0+ with -IncludeUtilization to record the used amount">used {NC.toLowerCase()}</span> / {lim}
+      </span>
+    );
+  const pct = Number(n) > 0 ? Math.min(100, (Number(used) / Number(n)) * 100) : 0;
+  return (
+    <span className="aa-ubar" title="Used at export / limit">
+      <span className="aa-usage-track wide"><span className={`aa-usage-fill ${what === "memory" ? "mem" : "cpu"}`} style={{ width: `${pct > 0 ? Math.max(pct, 2) : 0}%` }} /></span>
+      <b>{used} / {n} {unit}</b>
     </span>
-  ) : (
-    ncCell(NC)
   );
 };
 
@@ -338,21 +361,21 @@ const AA_COLS: Partial<Record<Kind, Col[]>> = {
     { label: "Status", get: (_o, j) => conditionStatus(j) || NC, render: (_o, j) => (conditionStatus(j) ? statusChip(conditionStatus(j)) : ncCell(NC)) },
     { label: "Region", get: (_o, j) => orNC(specOf(j).regionName) },
     { label: "VPC", get: (_o, j) => orNC(specOf(j).vpcName) },
-    { label: "CPU Utilization", get: (_o, j) => nsUse(j, "cpu"), render: (_o, j) => nsUseCell(j, "cpu") },
-    { label: "Memory Utilization", get: (_o, j) => nsUse(j, "memory"), render: (_o, j) => nsUseCell(j, "memory") },
-    { label: "Storage", get: (_o, j) => nsUse(j, "storage"), render: (_o, j) => nsUseCell(j, "storage") },
+    { label: "CPU Utilization", get: (o, j, l) => nsUse(o, j, l, "cpu"), render: (o, j, l) => nsUseCell(o, j, l, "cpu") },
+    { label: "Memory Utilization", get: (o, j, l) => nsUse(o, j, l, "memory"), render: (o, j, l) => nsUseCell(o, j, l, "memory") },
+    { label: "Storage", get: (o, j, l) => nsUse(o, j, l, "storage"), render: (o, j, l) => nsUseCell(o, j, l, "storage") },
   ],
   // the portal's Namespace Class columns; sizing comes from the class config (collector 2026.9.0+)
   "namespace-class": [
     { label: "Name", get: (o) => o.name },
     { label: "Description", get: (_o, j) => str(specOf(j).description ?? j.description) },
-    { label: "Zones", get: (o, _j, l) => sizing(o, l)?.zones ?? NC },
-    { label: "CPU Limit", get: (o, _j, l) => sizing(o, l)?.cpuLimit ?? NC },
-    { label: "CPU Reservation", get: (o, _j, l) => sizing(o, l)?.cpuReservation ?? NC },
-    { label: "Memory Limit", get: (o, _j, l) => sizing(o, l)?.memoryLimit ?? NC },
-    { label: "Memory Reservation", get: (o, _j, l) => sizing(o, l)?.memoryReservation ?? NC },
-    { label: "Storage Classes", get: (o, _j, l) => orNC(sizing(o, l)?.storageClasses) },
-    { label: "VM Classes", get: (o, _j, l) => orNC(sizing(o, l)?.vmClasses) },
+    { label: "Zones", get: (o, _j, l) => sizing(o, l)?.zones ?? NC, hideWhen: noClassConfigs },
+    { label: "CPU Limit", get: (o, _j, l) => sizing(o, l)?.cpuLimit ?? NC, hideWhen: noClassConfigs },
+    { label: "CPU Reservation", get: (o, _j, l) => sizing(o, l)?.cpuReservation ?? NC, hideWhen: noClassConfigs },
+    { label: "Memory Limit", get: (o, _j, l) => sizing(o, l)?.memoryLimit ?? NC, hideWhen: noClassConfigs },
+    { label: "Memory Reservation", get: (o, _j, l) => sizing(o, l)?.memoryReservation ?? NC, hideWhen: noClassConfigs },
+    { label: "Storage Classes", get: (o, _j, l) => orNC(sizing(o, l)?.storageClasses), hideWhen: noClassConfigs },
+    { label: "VM Classes", get: (o, _j, l) => orNC(sizing(o, l)?.vmClasses), hideWhen: noClassConfigs },
   ],
   // the portal's Virtual Private Clouds > VPCs columns
   vpc: [
@@ -697,7 +720,9 @@ function Head({ title, count, q, setQ, extra, embedded }: { title: string; count
 }
 
 function ObjectList({ kind, title, ledger, onNav, embedded }: { kind: Kind; title: string; ledger: Ledger; onNav: (k: string) => void; embedded?: boolean }) {
-  const cols = COLS[kind] ?? [{ label: "Name", get: (o: LedgerObject) => o.name }];
+  const allCols: Col[] = COLS[kind] ?? [{ label: "Name", get: (o: LedgerObject) => o.name }];
+  const cols = allCols.filter((c) => !c.hideWhen?.(ledger));
+  const hidden = allCols.length - cols.length;
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<{ i: number; dir: 1 | -1 }>({ i: 0, dir: 1 });
   const [ptype, setPtype] = useState("");
@@ -731,6 +756,12 @@ function ObjectList({ kind, title, ledger, onNav, embedded }: { kind: Kind; titl
           ) : undefined
         }
       />
+      {hidden > 0 && kind === "namespace-class" && (
+        <div className="callout aa-missing" role="note">
+          Zones, CPU and memory limits and reservations, and the storage and VM classes of each namespace class are not in this package. They are exported by
+          collector 2026.9.0 or later; export again with the latest <code>Export-VCFALedgerPackage.ps1</code> to see them here.
+        </div>
+      )}
       <div className="vl-grid">
         <div className="vl-row vl-head" style={{ gridTemplateColumns: `repeat(${cols.length}, minmax(0, 1fr))` }}>
           {cols.map((c, i) => (
@@ -753,7 +784,7 @@ function ObjectList({ kind, title, ledger, onNav, embedded }: { kind: Kind; titl
             {cols.map((c, i) => (
               <span key={c.label} className={i === 0 ? "vl-name" : undefined} title={c.get(o, j, ledger)}>
                 {i === 0 && kind === "catalog-item" && <ItemIcon o={o} l={ledger} size={18} />}
-                {c.render ? c.render(o, j) : ncCell(c.get(o, j, ledger), kind in AA_COLS)}
+                {c.render ? c.render(o, j, ledger) : ncCell(c.get(o, j, ledger), kind in AA_COLS)}
                 {i === 0 && o.selectedBy === "dependency" && <span className="tag" title="Added to the export as a dependency">dep</span>}
               </span>
             ))}
