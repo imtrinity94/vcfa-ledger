@@ -1003,9 +1003,23 @@ function ListPageInner({ page, ledger, onNav }: { page: PageId; ledger: Ledger; 
 }
 
 /** All Apps Projects page: the portal's Utilization / Cost / Summary cards above the list. */
+/** Small line icons for the Projects cards, after the portal's. */
+const icon = (d: ReactNode) => (
+  <svg className="aa-stat-ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    {d}
+  </svg>
+);
+const STAT_ICON = {
+  cpu: icon(<><rect x="6" y="6" width="12" height="12" rx="1.5" /><rect x="9.5" y="9.5" width="5" height="5" /><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3" /></>),
+  memory: icon(<><rect x="3" y="7" width="18" height="9" rx="1" /><path d="M7 10v3M11 10v3M15 10v3M6 16v3M18 16v3" /></>),
+  storage: icon(<><ellipse cx="12" cy="6" rx="7" ry="2.5" /><path d="M5 6v12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5" /></>),
+  cost: icon(<><path d="M5 20h14l-2-9H7z" /><path d="M9 11V8a3 3 0 0 1 6 0v3" /></>),
+};
+
 function AaProjects({ ledger, onNav }: { ledger: Ledger; onNav: (k: string) => void }) {
   const u = useMemo(() => readUtilization(ledger.files.get("utilization.json")), [ledger]);
   const count = (...kinds: string[]) => ledger.objects.filter((o) => kinds.includes(o.type)).length;
+  const asOf = u?.capturedAt ? new Date(u.capturedAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
   return (
     <>
       <div className="vl-headbar">
@@ -1014,22 +1028,22 @@ function AaProjects({ ledger, onNav }: { ledger: Ledger; onNav: (k: string) => v
       </div>
       <div className="aa-cards">
         <section className="aa-card">
-          <h3>Utilization</h3>
+          <h3>Utilization{asOf && <small className="aa-asof-tag" title="Recorded when the package was exported; the portal shows live values">at export · {asOf}</small>}</h3>
           {u?.org ? (
             <div className="aa-stats">
-              <div className="aa-stat c1"><b>{fmtCpu(u.org.cpu)}</b><span>Total CPU</span></div>
-              <div className="aa-stat c2"><b>{fmtGb(u.org.memory)}</b><span>Total Memory</span></div>
-              <div className="aa-stat c3"><b>{fmtGb(u.org.storage)}</b><span>Total Storage</span></div>
+              <div className="aa-stat c1">{STAT_ICON.cpu}<b>{fmtCpu(u.org.cpu)}</b><span>Total CPU</span></div>
+              <div className="aa-stat c2">{STAT_ICON.memory}<b>{fmtGb(u.org.memory)}</b><span>Total Memory</span></div>
+              <div className="aa-stat c3">{STAT_ICON.storage}<b>{fmtGb(u.org.storage)}</b><span>Total Storage</span></div>
             </div>
           ) : (
             <p className="muted small">Not in this package. Run the collector with <code>-IncludeUtilization</code> to record it.</p>
           )}
         </section>
         <section className="aa-card">
-          <h3>Cost</h3>
+          <h3>Cost{asOf && <small className="aa-asof-tag">at export</small>}</h3>
           {u?.org?.cost !== undefined ? (
             <div className="aa-stats">
-              <div className="aa-stat c4"><b>{fmtCost(u.org.cost, u.org.currency)}</b><span>Cost to date this month</span></div>
+              <div className="aa-stat c4">{STAT_ICON.cost}<b>{fmtCost(u.org.cost, u.org.currency)}</b><span>Cost to date this month</span></div>
             </div>
           ) : (
             <p className="muted small">{u ? "No price data." : "Not in this package."}</p>
@@ -1045,7 +1059,7 @@ function AaProjects({ ledger, onNav }: { ledger: Ledger; onNav: (k: string) => v
           </div>
         </section>
       </div>
-      {u?.capturedAt && <p className="muted small aa-asof">Utilization and cost as recorded at export, {new Date(u.capturedAt).toLocaleString()}, not live values.</p>}
+      {u?.capturedAt && <p className="muted small aa-asof">CPU and memory are live usage, so the portal's figures move on after the export; storage and cost change slowly.</p>}
       <ObjectList kind="project" title="Projects" ledger={ledger} onNav={onNav} embedded />
     </>
   );

@@ -40,6 +40,8 @@ function writeHash(v: View) {
 }
 
 export default function App() {
+  // a small-screen hint, shown once per visit (CSS hides it on wide screens)
+  const [deviceTipClosed, setDeviceTipClosed] = useState(false);
   const [ledger, setLedger] = useState<Ledger | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -380,6 +382,12 @@ export default function App() {
           <div className={`shell${tab === "home" ? " no-nav" : ""} ${navOpen ? "nav-open" : ""}`}>
             {tab !== "home" && <VNav key={tab} section={sectionOf(tab)} active={activePage} counts={counts} onPage={(page) => go({ kind: "page", page })} />}
             <main className="main" ref={mainRef}>
+              {!deviceTipClosed && (
+                <div className="device-tip" role="note">
+                  <span>Best viewed on a computer. On a phone, scroll tables sideways.</span>
+                  <button className="btn-ghost" onClick={() => setDeviceTipClosed(true)} aria-label="Dismiss">✕</button>
+                </div>
+              )}
               {error && <div className="callout warn">{error}</div>}
               {view.kind === "overview" && <Overview ledger={ledger} onNav={(key) => go({ kind: "object", key })} onCatalog={() => go({ kind: "page", page: catalogPage })} />}
               {view.kind === "page" && (view.page === "catalog" || view.page === "aa-catalog") && <Catalog ledger={ledger} onNav={(key) => go({ kind: "object", key })} />}

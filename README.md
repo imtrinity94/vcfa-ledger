@@ -1,6 +1,6 @@
 # VCFA Ledger
 
-**Viewer:** https://vcfa-ledger.vercel.app
+**Viewer:** https://vcfa-ledger.vercel.app (best viewed on a computer: it works on a phone, but the portal-style tables are wide)
 
 Capture, track and view everything you customise in a **VCF Automation 9.x** organization: cloud templates, catalog, custom forms, policies, subscriptions, ABX actions, property groups and custom resources, plus the infrastructure configuration behind them. For a **VM Apps** org that is cloud accounts, cloud zones, image and flavor mappings, network and storage profiles and tags; for an **All Apps** org (collector 2026.5.0+) it is regions, zones, namespaces, namespace classes, VM and storage classes, content libraries, VPCs, connectivity profiles, transit gateways, IP blocks, projects, users, groups, roles and service accounts.
 
@@ -11,7 +11,7 @@ The project has two parts:
 | Part | Status | What it does |
 |---|---|---|
 | `collector/Export-VCFALedgerPackage.ps1` | 2026.9.1 | PowerShell 5.1 script. Logs into one VM Apps or All Apps org and writes a `.vcfapkg` package (read-only, GET calls only; `-IncludeUtilization` adds three read-only metrics requests on All Apps). |
-| `viewer/` | 2026.18.3 | Web app that opens a `.vcfapkg` in the browser, laid out like the VCF Automation UI (tabs, left nav, list pages, catalog, request forms, policy pages), read-only. |
+| `viewer/` | 2026.19.0 | Web app that opens a `.vcfapkg` in the browser, laid out like the VCF Automation UI (tabs, left nav, list pages, catalog, request forms, policy pages), read-only. |
 
 ## Collector
 

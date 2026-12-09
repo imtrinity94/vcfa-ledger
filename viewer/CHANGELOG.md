@@ -2,6 +2,12 @@
 
 Year-based versions (YEAR.MINOR.PATCH), single source in `package.json`.
 
+## 2026.19.0 - 2026-12-09
+
+- "Best viewed on a computer" note on the start page, and a dismissible hint at the top of an open package on small screens
+- Projects cards closer to the portal: icons for CPU, memory, storage and cost; the three utilization figures on one row; Summary labels no longer overlap
+- The export time sits on the Utilization and Cost cards ("at export · Dec 8, 9:24 PM"), with a note that CPU and memory are live usage that moves on after the export
+
 ## 2026.18.3 - 2026-12-08
 
 - Firewall > Groups columns as in the portal: Name, Region, Compute Members, Status (the Project column is gone). Compute Members shows "Not captured" unless the record lists members, since NSX resolves them at run time
