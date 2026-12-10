@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Analytics } from "@vercel/analytics/react";
 import { formatBytes, parseLedger, type Ledger } from "./lib/ledger";
 import { Overview } from "./components/Overview";
 import { ObjectView } from "./components/ObjectView";
@@ -412,6 +413,7 @@ export default function App() {
       {exportOpen && ledger && <ExportDocs ledger={ledger} onClose={() => setExportOpen(false)} />}
       {help && <GetPackage onClose={() => setHelp(false)} onPick={() => inputRef.current?.click()} />}
       <BackToTop key={ledger ? "app" : "home"} target={ledger ? mainRef : landingRef} />
+      <Analytics />
     </div>
   );
 }
