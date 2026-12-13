@@ -259,10 +259,9 @@ body { font-feature-settings: "ss02" 1; }
 .flow-step { border-color: var(--accent); }
 .flow-end { background: var(--accent); box-shadow: 0 0 0 4px var(--bg), 0 0 0 6px var(--accent); }
 
-/* start page: typed highlights */
-.lp-tw { display: block; min-height: 1.5em; margin: -4px 0 14px; font-size: 19px; font-weight: 500; color: var(--accent); }
-.tw-caret { display: inline-block; width: 0.08em; height: 0.95em; margin-left: 0.08em; vertical-align: -0.08em; background: var(--accent); animation: tw-blink 1.1s steps(1) infinite; }
-.tw-caret.rest { animation: none; opacity: 0; }
-@keyframes tw-blink { 50% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .tw-caret { animation: none; } }
+/* start page: typed role line, same as vRO Peekage */
+.lp-type { font-size: 1.25rem; font-weight: 600; margin: 0; min-height: 1.6em; color: var(--muted); }
+.lp-type-word { color: var(--accent); }
+.lp-type-caret { display: inline-block; width: 2px; height: 1.1em; margin-left: 2px; vertical-align: -0.15em; background: var(--accent); animation: lp-caret 1s steps(1) infinite; }
+@keyframes lp-caret { 50% { opacity: 0; } }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

@@ -1,15 +1,7 @@
 import { useState, type RefObject } from "react";
 import { GetPackage } from "./GetPackage";
 import { KindIcon } from "./Icons";
-import { Typewriter } from "./Typewriter";
-
-const HIGHLIGHTS = [
-  "Point-in-time record of your org",
-  "Catalog forms, as users see them",
-  "Links from catalog item to code",
-  "Git-friendly diffs between runs",
-  "Word LLD in one export",
-]
+import { TypeCycle } from "./Typewriter";
 
 const ROWS: { kind: "catalog-item" | "template" | "property-group" | "subscription" | "abx-action"; k: string; n: string }[] = [
   { kind: "catalog-item", k: "Catalog item", n: "Linux - Static IP" },
@@ -44,7 +36,7 @@ export function Landing({
               Keep a <span className="lp-ledger">Ledger</span> of your VCF Automation
               <span className="lp-title-sub">No VCF Automation login needed.</span>
             </h1>
-            <Typewriter className="lp-tw" phrases={HIGHLIGHTS} />
+            <TypeCycle />
             <p className="lp-lede">
               The collector exports one VCF Automation 9.x organization, VM Apps or All Apps, into a single <code>.vcfapkg</code>. Open it here to browse every customised
               object, follow how they connect as solutions, and read the YAML, forms and code behind them.
