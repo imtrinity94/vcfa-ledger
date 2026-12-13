@@ -84,8 +84,10 @@ param(
     [switch]$SkipCertificateCheck,
     [switch]$Select,
     # pick objects without the selection window: 'type:name,type:name' (implies -Select)
-    [Alias('SelectItems')]
-    [string[]]$Items,
+    # (stored as $ItemList: PowerShell variables ignore case, and a typed $Items parameter would
+    #  force the script's own $items catalog list into strings)
+    [Alias('Items', 'SelectItems')]
+    [string[]]$ItemList,
     [switch]$SkipTemplateVersions,
     [switch]$IncludeSystemSubscriptions,
     [switch]$NoArchive,
@@ -97,6 +99,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$ItemSpec = @($ItemList | Where-Object { "$_".Trim() })
 $ToolName    = 'VCFA Ledger Collector'
 $ToolVersion = '2026.11.0'
 $FormatVersion = '1.0'
@@ -513,11 +516,29 @@ function Test-Endpoint([string]$Path, [string]$Field) {
 # and the tenant region API (/cloudapi/v1/regions, /cloudapi/vcf/regions on 9.0); VM Apps organizations don't.
 function Get-OrgKind {
     if ($OrgType -ne 'Auto') { return @{ Kind = $OrgType; How = 'set with -OrgType' } }
-    if (Test-Endpoint '/cci/kubernetes/apis' 'groups') { return @{ Kind = 'AllApps'; How = 'detected: Cloud Consumption Interface answers' } }
-    foreach ($p in @('/cloudapi/v1/regions?page=1&pageSize=1', '/cloudapi/vcf/regions?page=1&pageSize=1')) {
-        if (Test-Endpoint $p 'values') { return @{ Kind = 'AllApps'; How = 'detected: tenant region API answers' } }
+    # 1. What VCF Automation itself records: a VM Apps org is a classic tenant, an All Apps org is not
+    $recKind = $null
+    if ($orgRecord -and $orgRecord.PSObject.Properties['isClassicTenant'] -and $orgRecord.isClassicTenant -is [bool]) {
+        $recKind = if ($orgRecord.isClassicTenant) { 'VMApps' } else { 'AllApps' }
     }
-    return @{ Kind = 'VMApps'; How = 'detected: no All Apps APIs' }
+    # 2. Cross-check with the APIs: only a VM Apps org answers the admin catalog / event broker APIs,
+    #    only an All Apps org answers the tenant region API. (The Cloud Consumption Interface proves
+    #    nothing: VCF Automation 9.1 publishes it to VM Apps orgs too.)
+    $apiKind = $null
+    foreach ($p in @('/catalog/api/admin/sources?page=0&size=1', '/event-broker/api/subscriptions?page=0&size=1')) {
+        if (-not $apiKind -and (Test-Endpoint $p 'content')) { $apiKind = 'VMApps' }
+    }
+    if (-not $apiKind) {
+        foreach ($p in @('/cloudapi/v1/regions?page=1&pageSize=1', '/cloudapi/vcf/regions?page=1&pageSize=1')) {
+            if (-not $apiKind -and (Test-Endpoint $p 'values')) { $apiKind = 'AllApps' }
+        }
+    }
+    if ($recKind -and $apiKind -and $recKind -ne $apiKind) {
+        throw "Cannot tell the organization type: the org record says $recKind (isClassicTenant = $($orgRecord.isClassicTenant)) but the APIs answer like $apiKind. Run again with -OrgType VMApps or -OrgType AllApps."
+    }
+    if ($recKind) { return @{ Kind = $recKind; How = "org record: isClassicTenant = $($orgRecord.isClassicTenant)$(if ($apiKind) { ', APIs agree' })" } }
+    if ($apiKind) { return @{ Kind = $apiKind; How = $(if ($apiKind -eq 'VMApps') { 'detected: VM Apps catalog / event broker APIs answer' } else { 'detected: tenant region API answers' }) } }
+    throw 'Cannot tell the organization type (no org record and no type-specific API answered; the signed-in user may lack rights). Run again with -OrgType VMApps or -OrgType AllApps.'
 }
 
 # VCF Automation 9.1 publishes the All Apps tenant APIs under /cloudapi/v1, 9.0 under /cloudapi/vcf
@@ -922,7 +943,16 @@ Write-Step "Logging in to $Fqdn / $Organization"
 $script:Conn.Token = Connect-Vcfa
 Write-Host "  OK - $($script:AuthInfo)" -ForegroundColor Green
 
-$ok = Get-OrgKind
+# The organization record as VCF Automation keeps it (kept in the manifest, so the org type it carries is on file)
+$orgRecord = $null
+try {
+    $orgList = Get-All '/cloudapi/1.0.0/orgs'
+    foreach ($o in $orgList) { if ($null -ne $o -and "$($o.name)" -eq $Organization) { $orgRecord = $o; break } }
+}
+catch { Add-Log 'Organization' '/cloudapi/1.0.0/orgs' 'FAILED' 0 (Get-ErrMsg $_) }
+
+try { $ok = Get-OrgKind }
+catch { Write-Host "  $($_.Exception.Message)" -ForegroundColor Red; exit 1 }
 $OrgKind = $ok.Kind
 $IsAllApps = $OrgKind -eq 'AllApps'
 $OrgLabel = if ($IsAllApps) { 'All Apps' } else { 'VM Apps' }
@@ -1252,10 +1282,11 @@ if ($IsAllApps) {
 $byKey = @{}
 foreach ($i in $inventory) { $byKey[$i.Key] = $i }
 
-if ($Items) { $Select = $true }
-if ($Items) {
+if ($ItemSpec.Count) { $Select = $true }
+if ($ItemSpec.Count) {
     Write-Step 'Select objects (-Items)'
-    $selected = Select-InventoryByName $inventory $Items
+    try { $selected = Select-InventoryByName $inventory $ItemSpec }
+    catch { Write-Host "  $($_.Exception.Message)" -ForegroundColor Red; exit 1 }
     if ($selected.Count -eq 0) { Write-Host '  Nothing matched -Items - exiting.' -ForegroundColor Yellow; return }
 }
 elseif ($Select) {
@@ -1851,6 +1882,7 @@ $manifest = [ordered]@{
     log           = $script:Log.ToArray()
 }
 if ($IsAllApps) { $manifest.cciSummary = $cciSummary.ToArray() }
+if ($orgRecord) { $manifest.orgRecord = $orgRecord }
 if ($aaUtil) {
     Save-Json 'utilization.json' $aaUtil
     $manifest.utilization = [ordered]@{ file = 'utilization.json'; capturedAt = $aaUtil.capturedAt }
