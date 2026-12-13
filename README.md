@@ -11,7 +11,7 @@ The project has two parts:
 | Part | Status | What it does |
 |---|---|---|
 | `collector/Export-VCFALedgerPackage.ps1` | 2026.11.1 | PowerShell 5.1 script. Logs into one VM Apps or All Apps org and writes a `.vcfapkg` package (read-only, GET calls only; `-IncludeUtilization` adds three read-only metrics requests on All Apps). |
-| `viewer/` | 2026.22.4 | Web app that opens a `.vcfapkg` in the browser and organizes the data the way VCF Automation does (same tabs, menus and columns, so things are where you expect them), in the Ledger's own design. Read-only. |
+| `viewer/` | 2026.22.5 | Web app that opens a `.vcfapkg` in the browser and organizes the data the way VCF Automation does (same tabs, menus and columns, so things are where you expect them), in the Ledger's own design. Read-only. |
 
 ## Collector
 

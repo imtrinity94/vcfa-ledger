@@ -34,7 +34,7 @@ export function Landing({
           <div className="lp-intro">
             <h1 className="lp-title">
               Keep a <span className="lp-ledger">Ledger</span> of your VCF Automation
-              <span className="lp-title-sub">No VCF Automation login needed.</span>
+              <span className="lp-title-sub">No VCF Automation needed.</span>
             </h1>
             <TypeCycle />
           <div className="lp-about">

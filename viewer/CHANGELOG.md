@@ -2,6 +2,10 @@
 
 Year-based versions (YEAR.MINOR.PATCH), single source in `package.json`.
 
+## 2026.22.5 - 2026-12-13
+
+- Start page subtitle: "No VCF Automation needed."
+
 ## 2026.22.4 - 2026-12-13
 
 - Start page: "Ready for your AI assistant" line under the intro, as in vRO Peekage: export the package as plain-text files, point your assistant at the folder, and ask it about your templates, catalog forms, policies and subscriptions
