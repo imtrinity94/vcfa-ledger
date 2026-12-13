@@ -2,6 +2,10 @@
 
 Year-based versions (YEAR.MINOR.PATCH), single source in `package.json`.
 
+## 2026.22.4 - 2026-12-13
+
+- Start page: "Ready for your AI assistant" line under the intro, as in vRO Peekage: export the package as plain-text files, point your assistant at the folder, and ask it about your templates, catalog forms, policies and subscriptions
+
 ## 2026.22.3 - 2026-12-13
 
 - Start page: the typed line now works exactly like vRO Peekage's: a fixed "Your VCFA" followed by a typed role in green (point-in-time record, catalog form viewer, solution link map, template YAML reader, Git-friendly snapshot, policy and sharing viewer, Word LLD generator, handover document), with Peekage's timing and size, cycling like Peekage does

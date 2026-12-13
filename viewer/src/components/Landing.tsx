@@ -37,10 +37,26 @@ export function Landing({
               <span className="lp-title-sub">No VCF Automation login needed.</span>
             </h1>
             <TypeCycle />
+          <div className="lp-about">
             <p className="lp-lede">
               The collector exports one VCF Automation 9.x organization, VM Apps or All Apps, into a single <code>.vcfapkg</code>. Open it here to browse every customised
               object, follow how they connect as solutions, and read the YAML, forms and code behind them.
             </p>
+            <p className="lp-ai">
+              <span className="lp-ai-badge" aria-hidden>
+                <svg className="lp-ai-spark" viewBox="0 0 24 24">
+                  <path d="M12 2 C12.8 7.6 16.4 11.2 22 12 C16.4 12.8 12.8 16.4 12 22 C11.2 16.4 7.6 12.8 2 12 C7.6 11.2 11.2 7.6 12 2Z" />
+                </svg>
+                <svg className="lp-ai-spark lp-ai-spark-sm" viewBox="0 0 24 24">
+                  <path d="M12 2 C12.8 7.6 16.4 11.2 22 12 C16.4 12.8 12.8 16.4 12 22 C11.2 16.4 7.6 12.8 2 12 C7.6 11.2 11.2 7.6 12 2Z" />
+                </svg>
+                <span className="lp-ai-word">AI</span>
+              </span>
+              <span>
+                <strong>Ready for your AI assistant.</strong> Export the package as plain-text files, point your assistant at the folder, and ask it about your templates, catalog forms, policies and subscriptions.
+              </span>
+            </p>
+          </div>
           </div>
           <div className="lp-act">
             <div className="lp-cta">
