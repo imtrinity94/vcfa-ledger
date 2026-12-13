@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026.11.1 - 2026-12-13
+
+- All Apps: faster export. The Cloud Consumption Interface walk now reads only the resource types the Ledger uses (namespaces, namespace classes and configs, VPCs and networking, firewall, project roles, plus the infrastructure policy count). Before, it listed every type the CCI publishes (about 70 in the lab, many once per project) and kept only about 20; the rest (network services, policy schemas and templates, VPN profiles, copies of blueprints and catalog items) were fetched and thrown away
+- Types not read are still listed in `manifest.json` `cciSummary`, marked `notRead` with no count
+- Package content unchanged (same objects on both mocks); VM Apps unaffected
+
 ## 2026.11.0 - 2026-12-13
 
 - `-Items 'type:name,type:name'` picks the objects to export on the command line instead of in the selection window (implies `-Select`). Type is the object kind (`template`, `abx-action`, ...), the selection window's category name or `*`; names match case-insensitively against name or id, with `*` / `?` wildcards and `\,` for a comma in a name. Unknown types stop the run with the list of valid ones; names not found are reported. Dependencies are still added automatically

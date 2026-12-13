@@ -101,7 +101,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $ItemSpec = @($ItemList | Where-Object { "$_".Trim() })
 $ToolName    = 'VCFA Ledger Collector'
-$ToolVersion = '2026.11.0'
+$ToolVersion = '2026.11.1'
 $FormatVersion = '1.0'
 
 # =====================================================================================
@@ -595,6 +595,12 @@ function Get-CciResources([string[]]$ProjectNames) {
             $seen[$rn] = $true
             if (@(Get-P $res @('verbs')) -notcontains 'list') { continue }
             $kind = "$(Get-P $res @('kind'))"
+            $wanted = $rn -match $CciCountOnly
+            foreach ($k in $CciKinds) { if ($rn -match $k.Re -or $kind -match $k.Re) { $wanted = $true; break } }
+            if (-not $wanted) {
+                $out.Add([pscustomobject]@{ groupVersion = $gv; resource = $rn; kind = $kind; namespaced = [bool](Get-P $res @('namespaced')); items = @(); forbidden = $false; skipped = $true })
+                continue
+            }
             $nsd = [bool](Get-P $res @('namespaced'))
             $items = New-Object System.Collections.Generic.List[object]
             $done = $false
@@ -1017,6 +1023,43 @@ if ($netProfiles.Count -gt 0) {
 }
 }
 
+# Cloud Consumption Interface resources the Ledger keeps, and the Ledger kind each becomes.
+# Only these are read: the CCI publishes many more (network services, policy schemas, VPN
+# profiles, copies of blueprints and catalog items...) that the viewer does not use.
+$CciKinds = @(
+    @{ Re = '(?i)^SupervisorNamespaces?$';                 Kind = 'namespace';            Cat = 'Namespaces' }
+    @{ Re = '(?i)NamespaceClass(es)?$';                    Kind = 'namespace-class';      Cat = 'Namespace classes' }
+    # a namespace class's sizing (zones, CPU / memory limits and reservations, VM and storage classes)
+    @{ Re = '(?i)^supervisornamespaceclassconfigs?$';      Kind = 'namespace-class-config'; Cat = 'Namespace class configs' }
+    @{ Re = '(?i)^(vpcs?|virtualprivateclouds?)$';         Kind = 'vpc';                  Cat = 'VPCs' }
+    @{ Re = '(?i)connectivityprofiles?$';                  Kind = 'connectivity-profile'; Cat = 'Connectivity profiles' }
+    @{ Re = '(?i)transitgateways?$';                       Kind = 'transit-gateway';      Cat = 'Transit gateways' }
+    @{ Re = '(?i)^ip(address)?blocks?$';                   Kind = 'ip-block';             Cat = 'IP blocks' }
+    # the portal's IP Management > IP Quotas are the CCI's Limit objects (vpc.nsx.vmware.com 'limits')
+    @{ Re = '(?i)^ip.*quotas?$|^limits$';                  Kind = 'ip-quota';             Cat = 'IP quotas' }
+    @{ Re = '(?i)^subnets$';                               Kind = 'subnet';               Cat = 'Subnets' }
+    @{ Re = '(?i)^subnetsets$';                            Kind = 'subnet-set';           Cat = 'Subnet sets' }
+    @{ Re = '(?i)^firewallpolicies$';                      Kind = 'firewall-policy';      Cat = 'Distributed firewall' }
+    @{ Re = '(?i)^(vpc|tgw)gatewayfirewallpolicies$|^tgwfirewallpolicies$'; Kind = 'gateway-firewall-policy'; Cat = 'Gateway firewall' }
+    @{ Re = '(?i)^securityprofiles$';                      Kind = 'security-profile';     Cat = 'Security profiles' }
+    # which VPCs a security profile is applied to (the portal's "VPC Applied To")
+    @{ Re = '(?i)^securityprofileattachments$';            Kind = 'security-profile-attachment'; Cat = 'Security profile attachments' }
+    # org-level groups are the portal's Firewall > Groups; VPC-level groups belong to one VPC (shown on its page)
+    @{ Re = '(?i)^networksecuritygroups$';                 Kind = 'security-group';       Cat = 'Security groups' }
+    @{ Re = '(?i)^vpcnetworksecuritygroups$';              Kind = 'vpc-security-group';   Cat = 'VPC security groups' }
+    # a VPC's default SNAT IP (the portal's "Default SNAT IP" column)
+    @{ Re = '(?i)^vpcipaddressallocations$';               Kind = 'vpc-ip-allocation';    Cat = 'VPC IP allocations' }
+    @{ Re = '(?i)natrules$';                               Kind = 'nat-rule';             Cat = 'NAT rules' }
+    @{ Re = '(?i)staticroutes$';                           Kind = 'static-route';         Cat = 'Static routes' }
+    @{ Re = '(?i)^gatewayconnections$';                    Kind = 'gateway-connection';   Cat = 'Gateway connections' }
+    @{ Re = '(?i)^vpcserviceprofiles$';                    Kind = 'vpc-service-profile';  Cat = 'VPC service profiles' }
+    @{ Re = '(?i)^clusterpolicies$';                       Kind = 'k8s-policy';           Cat = 'Kubernetes policies' }
+    @{ Re = '(?i)^projectroles$';                          Kind = 'project-role';         Cat = 'Project roles' }
+    @{ Re = '(?i)^projectrolebindings$';                   Kind = 'project-role-binding'; Cat = 'Project role bindings' }
+)
+# also read for their count only (the Regions page says whether there are infrastructure policies)
+$CciCountOnly = '(?i)^regioninfrapolicies$'
+
 # All Apps: regions, namespaces, classes, content libraries, networking (CCI), access
 $aaRegions = @(); $aaZones = @(); $aaNsSummaries = @(); $aaVmClasses = @(); $aaStorClasses = @()
 $aaLibraries = @(); $aaLibItems = @(); $aaUsers = @(); $aaGroups = @(); $aaRoles = @(); $aaSvcAccts = @()
@@ -1176,37 +1219,6 @@ function Add-InvX($Category, $Kind, $Obj, $Id, $Name, $ProjectName, $Detail) {
     })
 }
 # CCI kinds kept as package objects; every other CCI kind is only counted (cciSummary in the manifest)
-$CciKinds = @(
-    @{ Re = '(?i)^SupervisorNamespaces?$';                 Kind = 'namespace';            Cat = 'Namespaces' }
-    @{ Re = '(?i)NamespaceClass(es)?$';                    Kind = 'namespace-class';      Cat = 'Namespace classes' }
-    # a namespace class's sizing (zones, CPU / memory limits and reservations, VM and storage classes)
-    @{ Re = '(?i)^supervisornamespaceclassconfigs?$';      Kind = 'namespace-class-config'; Cat = 'Namespace class configs' }
-    @{ Re = '(?i)^(vpcs?|virtualprivateclouds?)$';         Kind = 'vpc';                  Cat = 'VPCs' }
-    @{ Re = '(?i)connectivityprofiles?$';                  Kind = 'connectivity-profile'; Cat = 'Connectivity profiles' }
-    @{ Re = '(?i)transitgateways?$';                       Kind = 'transit-gateway';      Cat = 'Transit gateways' }
-    @{ Re = '(?i)^ip(address)?blocks?$';                   Kind = 'ip-block';             Cat = 'IP blocks' }
-    # the portal's IP Management > IP Quotas are the CCI's Limit objects (vpc.nsx.vmware.com 'limits')
-    @{ Re = '(?i)^ip.*quotas?$|^limits$';                  Kind = 'ip-quota';             Cat = 'IP quotas' }
-    @{ Re = '(?i)^subnets$';                               Kind = 'subnet';               Cat = 'Subnets' }
-    @{ Re = '(?i)^subnetsets$';                            Kind = 'subnet-set';           Cat = 'Subnet sets' }
-    @{ Re = '(?i)^firewallpolicies$';                      Kind = 'firewall-policy';      Cat = 'Distributed firewall' }
-    @{ Re = '(?i)^(vpc|tgw)gatewayfirewallpolicies$|^tgwfirewallpolicies$'; Kind = 'gateway-firewall-policy'; Cat = 'Gateway firewall' }
-    @{ Re = '(?i)^securityprofiles$';                      Kind = 'security-profile';     Cat = 'Security profiles' }
-    # which VPCs a security profile is applied to (the portal's "VPC Applied To")
-    @{ Re = '(?i)^securityprofileattachments$';            Kind = 'security-profile-attachment'; Cat = 'Security profile attachments' }
-    # org-level groups are the portal's Firewall > Groups; VPC-level groups belong to one VPC (shown on its page)
-    @{ Re = '(?i)^networksecuritygroups$';                 Kind = 'security-group';       Cat = 'Security groups' }
-    @{ Re = '(?i)^vpcnetworksecuritygroups$';              Kind = 'vpc-security-group';   Cat = 'VPC security groups' }
-    # a VPC's default SNAT IP (the portal's "Default SNAT IP" column)
-    @{ Re = '(?i)^vpcipaddressallocations$';               Kind = 'vpc-ip-allocation';    Cat = 'VPC IP allocations' }
-    @{ Re = '(?i)natrules$';                               Kind = 'nat-rule';             Cat = 'NAT rules' }
-    @{ Re = '(?i)staticroutes$';                           Kind = 'static-route';         Cat = 'Static routes' }
-    @{ Re = '(?i)^gatewayconnections$';                    Kind = 'gateway-connection';   Cat = 'Gateway connections' }
-    @{ Re = '(?i)^vpcserviceprofiles$';                    Kind = 'vpc-service-profile';  Cat = 'VPC service profiles' }
-    @{ Re = '(?i)^clusterpolicies$';                       Kind = 'k8s-policy';           Cat = 'Kubernetes policies' }
-    @{ Re = '(?i)^projectroles$';                          Kind = 'project-role';         Cat = 'Project roles' }
-    @{ Re = '(?i)^projectrolebindings$';                   Kind = 'project-role-binding'; Cat = 'Project role bindings' }
-)
 $cciSummary = New-Object System.Collections.Generic.List[object]
 if ($IsAllApps) {
     foreach ($o in $projects) { Add-Inv 'Projects' 'project' $o "$(Get-P $o @('description'))" }
@@ -1230,6 +1242,11 @@ if ($IsAllApps) {
     foreach ($grp in $aaCci) {
         $map = $null
         foreach ($k in $CciKinds) { if ("$($grp.kind)" -match $k.Re -or "$($grp.resource)" -match $k.Re) { $map = $k; break } }
+        if ($grp.PSObject.Properties['skipped'] -and $grp.skipped) {
+            # not read: the viewer does not use it (count unknown, so none is given)
+            $cciSummary.Add([ordered]@{ groupVersion = $grp.groupVersion; resource = $grp.resource; kind = $grp.kind; count = $null; exported = $false; forbidden = $false; notRead = $true })
+            continue
+        }
         $cciSummary.Add([ordered]@{ groupVersion = $grp.groupVersion; resource = $grp.resource; kind = $grp.kind; count = @($grp.items).Count; exported = [bool]$map; forbidden = [bool]$grp.forbidden })
         if (-not $map) { continue }
         foreach ($o in @($grp.items)) {
