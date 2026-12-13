@@ -391,7 +391,7 @@ export default function App() {
                 </div>
               )}
               {error && <div className="callout warn">{error}</div>}
-              {view.kind === "overview" && <Overview ledger={ledger} onNav={(key) => go({ kind: "object", key })} onCatalog={() => go({ kind: "page", page: catalogPage })} />}
+              {view.kind === "overview" && <Overview ledger={ledger} onNav={(key) => go({ kind: "object", key })} onCatalog={() => go({ kind: "page", page: catalogPage })} onExport={() => setExportOpen(true)} />}
               {view.kind === "page" && (view.page === "catalog" || view.page === "aa-catalog") && <Catalog ledger={ledger} onNav={(key) => go({ kind: "object", key })} />}
               {view.kind === "page" && view.page !== "catalog" && view.page !== "aa-catalog" && <ListPage page={view.page} ledger={ledger} onNav={(key) => go({ kind: "object", key })} />}
               {view.kind === "object" && obj && (

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { KINDS, solutions, type Ledger } from "../lib/ledger";
 import { KindIcon } from "./Icons";
 import { getSections, isAllAppsLayout, itemKinds } from "../lib/sections";
@@ -12,7 +12,7 @@ function fmtDate(s?: string) {
 /** All Apps tiles shown even when empty */
 const CORE_AA = new Set<string>(["template", "catalog-item", "project", "region", "namespace", "namespace-class", "vm-class", "storage-class", "content-library", "vpc"]);
 
-export function Overview({ ledger, onNav, onCatalog }: { ledger: Ledger; onNav: (key: string) => void; onCatalog: () => void }) {
+export function Overview({ ledger, onNav, onCatalog, onExport }: { ledger: Ledger; onNav: (key: string) => void; onCatalog: () => void; onExport: () => void }) {
   const m = ledger.manifest;
   // tiles for the object types of this organization type (VM Apps or All Apps)
   const layoutKinds = useMemo(() => new Set<string>(getSections().flatMap((sec) => sec.nav.flatMap((g) => g.items.flatMap((it) => itemKinds(it) as string[])))), [ledger]);
@@ -75,6 +75,8 @@ export function Overview({ ledger, onNav, onCatalog }: { ledger: Ledger; onNav: 
           );
         })}
       </div>
+
+      <ExportCard ledger={ledger} onExport={onExport} />
 
       <div className="card">
         <div className="card-head">
@@ -179,6 +181,51 @@ export function Overview({ ledger, onNav, onCatalog }: { ledger: Ledger; onNav: 
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** One-click documentation zip, like vRO Peekage's "Export everything" card. */
+function ExportCard({ ledger, onExport }: { ledger: Ledger; onExport: () => void }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const run = async () => {
+    setMsg(null);
+    setBusy("Starting");
+    try {
+      const { exportDocumentation, download } = await import("../lib/exporter");
+      const { blob, name } = await exportDocumentation(ledger, { redact: false, onProgress: setBusy });
+      download(blob, name);
+      setMsg({ ok: true, text: `Saved ${name}` });
+    } catch (e) {
+      setMsg({ ok: false, text: `Export failed: ${e instanceof Error ? e.message : String(e)}` });
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <div className="card export-card">
+      <div className="export-copy">
+        <h3>Export everything</h3>
+        <p className="muted small">
+          One zip with a full report you can open offline or save as PDF, a Word LLD, the same content as Markdown, an inventory of every object with its links, every
+          solution diagram as SVG and PNG, and all source files: template YAML of every version, custom forms, ABX code and the raw JSON. Secret values are never in the
+          package.{" "}
+          <button className="link" onClick={onExport} disabled={!!busy}>
+            Hide host and user names first
+          </button>
+        </p>
+        {busy && (
+          <div className="export-progress">
+            <progress />
+            <span className="muted small">{busy}…</span>
+          </div>
+        )}
+        {msg && <p className={`small ${msg.ok ? "export-ok" : "export-err"}`}>{msg.text}</p>}
+      </div>
+      <button className="btn primary lp-btn" onClick={run} disabled={!!busy}>
+        {busy ? "Building…" : "Download .zip"}
+      </button>
     </div>
   );
 }
