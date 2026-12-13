@@ -4,12 +4,12 @@ import { KindIcon } from "./Icons";
 import { Typewriter } from "./Typewriter";
 
 const HIGHLIGHTS = [
-  "A point-in-time record of your whole org",
-  "Every catalog form, drawn the way users see it",
-  "Links from catalog item to template, subscription and code",
-  "A Git-friendly history of what changed between runs",
-  "A handover report and Word LLD in one export",
-];
+  "Point-in-time record of your org",
+  "Catalog forms, as users see them",
+  "Links from catalog item to code",
+  "Git-friendly diffs between runs",
+  "Word LLD in one export",
+]
 
 const ROWS: { kind: "catalog-item" | "template" | "property-group" | "subscription" | "abx-action"; k: string; n: string }[] = [
   { kind: "catalog-item", k: "Catalog item", n: "Linux - Static IP" },
@@ -42,8 +42,9 @@ export function Landing({
           <div className="lp-intro">
             <h1 className="lp-title">
               Keep a <span className="lp-ledger">Ledger</span> of your VCF Automation
-              <Typewriter className="lp-title-sub lp-tw" phrases={HIGHLIGHTS} />
+              <span className="lp-title-sub">No VCF Automation login needed.</span>
             </h1>
+            <Typewriter className="lp-tw" phrases={HIGHLIGHTS} />
             <p className="lp-lede">
               The collector exports one VCF Automation 9.x organization, VM Apps or All Apps, into a single <code>.vcfapkg</code>. Open it here to browse every customised
               object, follow how they connect as solutions, and read the YAML, forms and code behind them.

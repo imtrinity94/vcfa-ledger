@@ -2,6 +2,10 @@
 
 Year-based versions (YEAR.MINOR.PATCH), single source in `package.json`.
 
+## 2026.22.2 - 2026-12-13
+
+- Start page, following vRO Peekage: a short static subtitle under the headline ("No VCF Automation login needed."), and the typed highlights moved below it as a smaller green sub-header with shorter lines (point-in-time record, catalog forms, links to code, Git diffs, Word LLD). One pass takes about 17 seconds instead of 25, then it rests on the first line
+
 ## 2026.22.1 - 2026-12-13
 
 - Start page: "Choose a .vcfapkg file" and "Try the sample" sit together again, with "or drop it anywhere on this page" after them, as in vRO Peekage

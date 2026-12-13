@@ -260,7 +260,7 @@ body { font-feature-settings: "ss02" 1; }
 .flow-end { background: var(--accent); box-shadow: 0 0 0 4px var(--bg), 0 0 0 6px var(--accent); }
 
 /* start page: typed highlights */
-.lp-tw { min-height: 2.5em; color: var(--muted); }
+.lp-tw { display: block; min-height: 1.5em; margin: -4px 0 14px; font-size: 19px; font-weight: 500; color: var(--accent); }
 .tw-caret { display: inline-block; width: 0.08em; height: 0.95em; margin-left: 0.08em; vertical-align: -0.08em; background: var(--accent); animation: tw-blink 1.1s steps(1) infinite; }
 .tw-caret.rest { animation: none; opacity: 0; }
 @keyframes tw-blink { 50% { opacity: 0; } }

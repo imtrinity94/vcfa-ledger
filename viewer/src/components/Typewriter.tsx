@@ -17,16 +17,16 @@ export function Typewriter({ phrases, className }: { phrases: string[]; classNam
     if (done) return;
     const full = phrases[i];
     let t: number;
-    if (!erasing && n < full.length) t = window.setTimeout(() => setN(n + 1), 38);
+    if (!erasing && n < full.length) t = window.setTimeout(() => setN(n + 1), 32);
     else if (!erasing && n === full.length) {
       // the last pass ends on the first phrase again and stops there
       if (i === 0 && phrases.length > 1 && sessionDone.current) { setDone(true); return; }
-      t = window.setTimeout(() => setErasing(true), 2400);
-    } else if (erasing && n > 0) t = window.setTimeout(() => setN(n - 1), 18);
+      t = window.setTimeout(() => setErasing(true), 1500);
+    } else if (erasing && n > 0) t = window.setTimeout(() => setN(n - 1), 14);
     else {
       const next = (i + 1) % phrases.length;
       if (next === 0) sessionDone.current = true;
-      t = window.setTimeout(() => { setErasing(false); setI(next); }, 260);
+      t = window.setTimeout(() => { setErasing(false); setI(next); }, 200);
     }
     return () => window.clearTimeout(t);
   }, [n, erasing, i, done, phrases]);
