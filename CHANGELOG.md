@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026.10.1 - 2026-12-13
+
+- Fix: a VM Apps organization was detected as All Apps. Detection treated an answer from the Cloud Consumption Interface (`/cci/kubernetes/apis`) as proof of All Apps, but VCF Automation 9.1 publishes it to VM Apps orgs too, so a VM Apps export went down the All Apps path (regions, zones, namespaces 403; no subscriptions, ABX or infrastructure)
+- The org type now comes from the organization record VCF Automation keeps (`/cloudapi/1.0.0/orgs`, `isClassicTenant`: true = VM Apps, false = All Apps), cross-checked against the APIs (only VM Apps answers the admin catalog and event broker APIs; only All Apps answers the tenant region API). If the two disagree, or neither can tell, the collector stops and asks for `-OrgType` instead of guessing
+- The organization record is saved in `manifest.json` (`orgRecord`)
+- `-OrgType VMApps` / `-OrgType AllApps` still overrides detection
+- VM Apps output otherwise unchanged (mock regression diff, mocks now answer the CCI on VM Apps like the real appliance)
+
 ## 2026.10.0 - 2026-12-09
 
 - -IncludeUtilization also sends a SupervisorNamespaceMetricsRequest (POST, read-only in effect) for every supervisor namespace and saves the used CPU, memory (per zone) and storage (per storage class) to `utilization.json` as `namespaceMetrics`: the figures the portal's Namespaces page shows
