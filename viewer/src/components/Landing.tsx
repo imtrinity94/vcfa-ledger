@@ -1,6 +1,15 @@
 import { useState, type RefObject } from "react";
 import { GetPackage } from "./GetPackage";
 import { KindIcon } from "./Icons";
+import { Typewriter } from "./Typewriter";
+
+const HIGHLIGHTS = [
+  "A point-in-time record of your whole org",
+  "Every catalog form, drawn the way users see it",
+  "Links from catalog item to template, subscription and code",
+  "A Git-friendly history of what changed between runs",
+  "A handover report and Word LLD in one export",
+];
 
 const ROWS: { kind: "catalog-item" | "template" | "property-group" | "subscription" | "abx-action"; k: string; n: string }[] = [
   { kind: "catalog-item", k: "Catalog item", n: "Linux - Static IP" },
@@ -33,22 +42,22 @@ export function Landing({
           <div className="lp-intro">
             <h1 className="lp-title">
               Keep a <span className="lp-ledger">Ledger</span> of your VCF Automation
-              <span className="lp-title-sub">templates, subscriptions, policies and ABX, in one package</span>
+              <Typewriter className="lp-title-sub lp-tw" phrases={HIGHLIGHTS} />
             </h1>
             <p className="lp-lede">
-              Open a <code>.vcfapkg</code> exported by the VCFA Ledger collector from a VCF Automation 9.x VM Apps or All Apps organization. See every customised object, how they link
-              together as a solution, and the YAML and code behind them.
+              The collector exports one VCF Automation 9.x organization, VM Apps or All Apps, into a single <code>.vcfapkg</code>. Open it here to browse every customised
+              object, follow how they connect as solutions, and read the YAML, forms and code behind them.
             </p>
           </div>
           <div className="lp-act">
             <div className="lp-cta">
               <button className="btn primary lp-btn" onClick={onPick} disabled={busy}>
-                {busy ? "Reading…" : "Open .vcfapkg"}
+                {busy ? "Reading…" : "Choose a .vcfapkg file"}
               </button>
+              <span className="lp-hint">or drop it anywhere on this page</span>
               <button className="btn lp-btn" onClick={onSample} disabled={busy}>
                 Try the sample
               </button>
-              <span className="lp-hint">or drop it anywhere on this page</span>
             </div>
             <button className="link gp-open" onClick={() => setHelp(true)}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
@@ -64,7 +73,7 @@ export function Landing({
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z" />
               </svg>
-              Opened in your browser. Nothing is uploaded.
+              Opened in this tab. Files you choose are never uploaded.
             </p>
             <p className="lp-device">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

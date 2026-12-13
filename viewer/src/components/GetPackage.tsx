@@ -165,10 +165,10 @@ export function GetPackage({ onClose, onPick }: { onClose: () => void; onPick?: 
                   onPick();
                 }}
               >
-                Open .vcfapkg
+                Choose a .vcfapkg file
               </button>
             )}
-            <p className="gp-note gp-trust">The file is read in your browser. Nothing is uploaded.</p>
+            <p className="gp-note gp-trust">Opened in this tab. Files you choose are never uploaded.</p>
           </li>
         </ol>
       </div>

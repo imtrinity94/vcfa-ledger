@@ -2,6 +2,11 @@
 
 Year-based versions (YEAR.MINOR.PATCH), single source in `package.json`.
 
+## 2026.22.0 - 2026-12-13
+
+- Start page: the line under the headline types out what the Ledger gives you (a point-in-time record of the org, catalog forms drawn the way users see them, links from catalog item to template, subscription and code, a Git-friendly history, a handover report and Word LLD). It goes through the list once and comes to rest on the first line; with reduced motion on, it shows that line straight away
+- Start page and "How do I get a .vcfapkg?": same wording as vRO Peekage ("Choose a .vcfapkg file", "or drop it anywhere on this page", "Opened in this tab. Files you choose are never uploaded."), and a clearer intro paragraph
+
 ## 2026.21.1 - 2026-12-13
 
 - Start page: "Ledger" in the headline uses the green accent instead of amber
