@@ -110,6 +110,12 @@ export function GetPackage({ onClose, onPick }: { onClose: () => void; onPick?: 
                   </tr>
                   <tr>
                     <td>
+                      <code>-Items 'template:Ubuntu VM,abx-action:Set Hostname'</code>
+                    </td>
+                    <td>Pick what to export on the command line (type:name, comma-separated) instead of in the selection window</td>
+                  </tr>
+                  <tr>
+                    <td>
                       <code>-UseApiToken</code>
                     </td>
                     <td>Log in with an org API token instead of a password</td>

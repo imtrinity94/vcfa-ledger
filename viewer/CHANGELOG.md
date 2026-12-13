@@ -2,6 +2,10 @@
 
 Year-based versions (YEAR.MINOR.PATCH), single source in `package.json`.
 
+## 2026.20.1 - 2026-12-13
+
+- How do I get a .vcfapkg?: lists the collector's new `-Items` option (pick objects as type:name on the command line)
+
 ## 2026.20.0 - 2026-12-09
 
 - Namespaces: CPU, memory and storage "used" come from the namespace metrics the collector records (2026.10.0+ with -IncludeUtilization), shown as the portal does ("0.18 / 40 GHz") with a usage bar; older packages still show "used not captured / limit"

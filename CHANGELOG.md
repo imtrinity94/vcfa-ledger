@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026.11.0 - 2026-12-13
+
+- `-Items 'type:name,type:name'` picks the objects to export on the command line instead of in the selection window (implies `-Select`). Type is the object kind (`template`, `abx-action`, ...), the selection window's category name or `*`; names match case-insensitively against name or id, with `*` / `?` wildcards and `\,` for a comma in a name. Unknown types stop the run with the list of valid ones; names not found are reported. Dependencies are still added automatically
+- Without `-Items`, `-Select` still opens the selection window
+
 ## 2026.10.1 - 2026-12-13
 
 - Fix: a VM Apps organization was detected as All Apps. Detection treated an answer from the Cloud Consumption Interface (`/cci/kubernetes/apis`) as proof of All Apps, but VCF Automation 9.1 publishes it to VM Apps orgs too, so a VM Apps export went down the All Apps path (regions, zones, namespaces 403; no subscriptions, ABX or infrastructure)

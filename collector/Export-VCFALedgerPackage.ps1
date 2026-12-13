@@ -34,6 +34,15 @@
     Related objects are pulled in automatically, e.g. the ABX action behind a
     selected subscription or the cloud template behind a selected catalog item.
 
+    Use -Items to pick objects on the command line instead of in the selection window:
+    a comma-separated list of type:name pairs, e.g.
+        -Items 'template:Ubuntu VM,abx-action:Set Hostname,catalog-item:Linux*'
+    The type is the object kind (template, catalog-item, abx-action, subscription,
+    property-group, policy, namespace, vpc, ... ; the error message lists the types the
+    organization has) or * for any type. The name is matched without regard to case,
+    also against the object's id, and may use the * and ? wildcards. Write \, for a comma
+    inside a name. -Items implies -Select; dependencies are still added automatically.
+
     -IncludeUtilization (All Apps only) records the organization's resource utilization at
     export time (CPU, memory, storage per organization, project and supervisor namespace), the
     numbers the portal shows on the Projects page. The Cloud Consumption Interface serves them
@@ -50,6 +59,10 @@
 
 .EXAMPLE
     .\Export-VCFALedgerPackage.ps1 -Fqdn auto.vmw.lab -Organization lab -SkipCertificateCheck -Select
+
+.EXAMPLE
+    .\Export-VCFALedgerPackage.ps1 -Fqdn auto.vmw.lab -Organization lab -Items 'template:Ubuntu VM,subscription:Set Hostname'
+    Exports one template and one subscription (plus what they depend on) without the selection window.
 
 .EXAMPLE
     .\Export-VCFALedgerPackage.ps1 -Fqdn auto.vmw.lab -Organization lab -UseApiToken
@@ -70,6 +83,11 @@ param(
     [switch]$UseApiToken,
     [switch]$SkipCertificateCheck,
     [switch]$Select,
+    # pick objects without the selection window: 'type:name,type:name' (implies -Select)
+    # (stored as $ItemList: PowerShell variables ignore case, and a typed $Items parameter would
+    #  force the script's own $items catalog list into strings)
+    [Alias('Items', 'SelectItems')]
+    [string[]]$ItemList,
     [switch]$SkipTemplateVersions,
     [switch]$IncludeSystemSubscriptions,
     [switch]$NoArchive,
@@ -81,8 +99,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$ItemSpec = @($ItemList | Where-Object { "$_".Trim() })
 $ToolName    = 'VCFA Ledger Collector'
-$ToolVersion = '2026.10.1'
+$ToolVersion = '2026.11.0'
 $FormatVersion = '1.0'
 
 # =====================================================================================
@@ -829,6 +848,57 @@ function Select-Inventory($Inventory) {
     return $keys
 }
 
+# -Items: 'type:name,type:name'. Returns a hashtable of inventory keys; throws on a bad entry.
+function ConvertFrom-ItemSpec([string[]]$Spec) {
+    $entries = New-Object System.Collections.Generic.List[string]
+    foreach ($s in @($Spec)) {
+        # split on commas not escaped as \, (names can contain commas)
+        foreach ($part in ([regex]::Split("$s", '(?<!\\),'))) {
+            $t = $part.Replace('\,', ',').Trim()
+            if ($t) { $entries.Add($t) }
+        }
+    }
+    return $entries
+}
+
+function Select-InventoryByName($Inventory, [string[]]$Spec) {
+    $kinds = @($Inventory | ForEach-Object { $_.Kind } | Sort-Object -Unique)
+    $keys = @{}
+    $missing = New-Object System.Collections.Generic.List[string]
+    $bad = New-Object System.Collections.Generic.List[string]
+    foreach ($e in (ConvertFrom-ItemSpec $Spec)) {
+        $ix = $e.IndexOf(':')
+        if ($ix -lt 1) { $bad.Add("'$e' (expected type:name)"); continue }
+        $type = $e.Substring(0, $ix).Trim(); $name = $e.Substring($ix + 1).Trim()
+        if (-not $name) { $bad.Add("'$e' (no name after the colon)"); continue }
+        if ($type -ne '*' -and $kinds -notcontains $type) {
+            # also accept the category shown in the selection window, e.g. 'Cloud templates'
+            $byCat = @($Inventory | Where-Object { $_.Category -ieq $type } | Select-Object -First 1)
+            if ($byCat.Count) { $type = $byCat[0].Kind }
+            else { $bad.Add("'$e' (unknown type '$type')"); continue }
+        }
+        # * and ? are wildcards; [ and ] are taken literally
+        $wild = $name -match '[*?]'
+        $pat = $name.Replace('[', '`[').Replace(']', '`]')
+        $hits = @($Inventory | Where-Object {
+            ($type -eq '*' -or $_.Kind -ieq $type) -and
+            $(if ($wild) { $_.Name -like $pat -or $_.Id -like $pat } else { $_.Name -ieq $name -or $_.Id -ieq $name })
+        })
+        if ($hits.Count -eq 0) { $missing.Add($e); continue }
+        foreach ($h in $hits) { $keys[$h.Key] = $true }
+        $what = if ($hits.Count -eq 1) { "$($hits[0].Kind): $($hits[0].Name)" + $(if ($hits[0].Project) { "  [$($hits[0].Project)]" } else { '' }) } else { "$($hits.Count) objects" }
+        Write-Host "  $e -> $what" -ForegroundColor Gray
+    }
+    if ($bad.Count) {
+        throw ("-Items: could not read $($bad -join ', '). Use type:name, separated by commas. " +
+               "Types in this organization: $($kinds -join ', ').")
+    }
+    if ($missing.Count) {
+        Write-Host "  Not found in this organization: $($missing -join ', ')" -ForegroundColor Yellow
+    }
+    return $keys
+}
+
 # =====================================================================================
 #  Start
 # =====================================================================================
@@ -1212,7 +1282,14 @@ if ($IsAllApps) {
 $byKey = @{}
 foreach ($i in $inventory) { $byKey[$i.Key] = $i }
 
-if ($Select) {
+if ($ItemSpec.Count) { $Select = $true }
+if ($ItemSpec.Count) {
+    Write-Step 'Select objects (-Items)'
+    try { $selected = Select-InventoryByName $inventory $ItemSpec }
+    catch { Write-Host "  $($_.Exception.Message)" -ForegroundColor Red; exit 1 }
+    if ($selected.Count -eq 0) { Write-Host '  Nothing matched -Items - exiting.' -ForegroundColor Yellow; return }
+}
+elseif ($Select) {
     Write-Step 'Select objects'
     $selected = Select-Inventory $inventory
     if ($selected.Count -eq 0) { Write-Host '  Nothing selected - exiting.' -ForegroundColor Yellow; return }

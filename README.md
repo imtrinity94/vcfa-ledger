@@ -10,7 +10,7 @@ The project has two parts:
 
 | Part | Status | What it does |
 |---|---|---|
-| `collector/Export-VCFALedgerPackage.ps1` | 2026.10.1 | PowerShell 5.1 script. Logs into one VM Apps or All Apps org and writes a `.vcfapkg` package (read-only, GET calls only; `-IncludeUtilization` adds three read-only metrics requests on All Apps). |
+| `collector/Export-VCFALedgerPackage.ps1` | 2026.11.0 | PowerShell 5.1 script. Logs into one VM Apps or All Apps org and writes a `.vcfapkg` package (read-only, GET calls only; `-IncludeUtilization` adds three read-only metrics requests on All Apps). |
 | `viewer/` | 2026.20.0 | Web app that opens a `.vcfapkg` in the browser, laid out like the VCF Automation UI (tabs, left nav, list pages, catalog, request forms, policy pages), read-only. |
 
 ## Collector
@@ -36,12 +36,29 @@ It asks for the FQDN, organization, TLS check and credentials. Useful switches:
 | `-UseApiToken` | Log in with an org API token (`/oauth/tenant/<org>/token`) instead of username/password |
 | `-SkipCertificateCheck` | Lab / self-signed certificates |
 | `-Select` | Pick what to export (checkbox list on Windows, numbered menu elsewhere). Related objects are added automatically. |
+| `-Items` | Pick what to export on the command line instead of in the selection window: `'type:name,type:name'` (see below). Implies `-Select` |
 | `-SkipTemplateVersions` | Only the current content of each template, not every version |
 | `-IncludeSystemSubscriptions` | Keep built-in / system subscriptions (left out by default) |
 | `-NoArchive` | Write the folder only, no `.vcfapkg` zip |
 | `-OutputPath` | Where the `VM Apps - <org>` / `All Apps - <org>` folder goes (default: current folder) |
 | `-IncludeUtilization` | All Apps only: also record utilization at export time (CPU, memory, storage per organization, project and namespace) in `utilization.json`. It is a POST of a `UtilizationMetricsRequest` that is only computed and answered, the same request the portal's Projects page sends; without the switch the collector makes GET calls only |
 | `-OrgType` | `Auto` (default), `VMApps` or `AllApps`. Auto works it out after login; set it only if the detection is wrong |
+
+### Pick objects on the command line (`-Items`)
+
+`-Select` opens a selection window. To skip it (scripted runs, a remote shell, the same selection every time), pass the objects with `-Items` as a comma-separated list of `type:name` pairs:
+
+```powershell
+.\Export-VCFALedgerPackage.ps1 -Fqdn auto.vmw.lab -Organization vmapps-org `
+    -Items 'template:Ubuntu VM,subscription:Set Hostname,catalog-item:Linux*'
+```
+
+- **type** is the object kind. VM Apps: `template`, `content-source`, `catalog-item`, `policy`, `subscription`, `abx-action`, `property-group`, `custom-resource`, `resource-action`, `cloud-account`, `cloud-zone`, `image-profile`, `flavor-profile`, `network-profile`, `storage-profile`, `tag`. All Apps adds `project`, `region`, `zone`, `namespace`, `namespace-class`, `vm-class`, `storage-class`, `content-library`, `content-library-item`, `vpc`, `connectivity-profile`, `transit-gateway`, `ip-block`, `ip-quota`, `user`, `group`, `role`, `service-account` and the other networking kinds. The category name from the selection window (`'Cloud templates:Ubuntu VM'`) works too, and `*` matches any type. A wrong type stops the run with the list of types the organization has.
+- **name** is matched without regard to case, against the object's name or id. `*` and `?` are wildcards (`template:Linux*`). Write `\,` for a comma inside a name. A name that matches several objects (for example the same name in two projects) selects all of them.
+- Names that are not found are listed as a warning and the rest is exported; if nothing matches, the run stops.
+- Dependencies are added automatically, as with the selection window. Without `-Items`, `-Select` still opens the window.
+
+From `cmd.exe` or a scheduled task, quote the whole list: `powershell -File Export-VCFALedgerPackage.ps1 ... -Items "template:Ubuntu VM,abx-action:Set Hostname"`.
 
 There is also a `$Preset` block at the top of the script to pre-fill FQDN, org and credentials for repeat runs.
 
@@ -74,7 +91,7 @@ Same order as the config workbook collector: `POST /cloudapi/1.0.0/sessions` wit
 
 ### Dependencies picked up automatically
 
-When you use `-Select`, these are added for you:
+When you use `-Select` or `-Items`, these are added for you:
 
 - catalog item → the cloud template it publishes (from its `externalId`)
 - template → property groups (`propertyGroups.<name>`) and custom resource types (`Custom.*`) it uses
