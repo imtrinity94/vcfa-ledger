@@ -2,6 +2,10 @@
 
 Year-based versions (YEAR.MINOR.PATCH), single source in `package.json`.
 
+## 2026.22.1 - 2026-12-13
+
+- Start page: "Choose a .vcfapkg file" and "Try the sample" sit together again, with "or drop it anywhere on this page" after them, as in vRO Peekage
+
 ## 2026.22.0 - 2026-12-13
 
 - Start page: the line under the headline types out what the Ledger gives you (a point-in-time record of the org, catalog forms drawn the way users see them, links from catalog item to template, subscription and code, a Git-friendly history, a handover report and Word LLD). It goes through the list once and comes to rest on the first line; with reduced motion on, it shows that line straight away

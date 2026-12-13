@@ -54,10 +54,10 @@ export function Landing({
               <button className="btn primary lp-btn" onClick={onPick} disabled={busy}>
                 {busy ? "Reading…" : "Choose a .vcfapkg file"}
               </button>
-              <span className="lp-hint">or drop it anywhere on this page</span>
               <button className="btn lp-btn" onClick={onSample} disabled={busy}>
                 Try the sample
               </button>
+              <span className="lp-hint">or drop it anywhere on this page</span>
             </div>
             <button className="link gp-open" onClick={() => setHelp(true)}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
