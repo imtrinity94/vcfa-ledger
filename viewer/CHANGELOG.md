@@ -2,6 +2,10 @@
 
 Year-based versions (YEAR.MINOR.PATCH), single source in `package.json`.
 
+## 2026.21.1 - 2026-12-13
+
+- Start page: "Ledger" in the headline uses the green accent instead of amber
+
 ## 2026.21.0 - 2026-12-13
 
 - The Ledger's own design, so it no longer looks like the VCF Automation portal. Pages, tabs, left menus and columns stay exactly where they were; only the look changed:

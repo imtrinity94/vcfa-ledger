@@ -88,7 +88,7 @@
 .props td.pk { font-family: var(--mono); font-size: 12.5px; white-space: nowrap; }
 
 /* landing tweaks */
-.lp-title .lp-ledger { color: var(--brand-amber-text); }
+.lp-title .lp-ledger { color: var(--accent); }
 .lb-frame { width: 420px; max-width: 100%; display: flex; flex-direction: column; gap: 10px; }
 .lb-row { display: flex; align-items: center; gap: 10px; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; box-shadow: 0 6px 18px rgb(16 24 40 / 0.08); font-size: 13.5px; animation: pb-rise 0.6s cubic-bezier(.2, 1.2, .4, 1) both; }
 .lb-row:nth-child(2) { margin-left: 28px; animation-delay: .08s; }
