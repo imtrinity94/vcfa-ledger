@@ -8,6 +8,7 @@
  *   sources/        every file of the package (template YAML of every version, ABX code, forms, raw JSON)
  * With `redact`, host names and user names are replaced with placeholders everywhere, file names included.
  */
+import { LEGAL_NOTE } from "./legal";
 import JSZip from "jszip";
 import hljs from "highlight.js/lib/core";
 import javascript from "highlight.js/lib/languages/javascript";
@@ -16,9 +17,9 @@ import powershell from "highlight.js/lib/languages/powershell";
 import json from "highlight.js/lib/languages/json";
 import yaml from "highlight.js/lib/languages/yaml";
 import plaintext from "highlight.js/lib/languages/plaintext";
-import cityRegular from "@cds/city/Webfonts/WOFF2/ClarityCity-Regular.woff2?inline";
-import citySemiBold from "@cds/city/Webfonts/WOFF2/ClarityCity-SemiBold.woff2?inline";
-import cityBold from "@cds/city/Webfonts/WOFF2/ClarityCity-Bold.woff2?inline";
+import cityRegular from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2?inline";
+import citySemiBold from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2?inline";
+import cityBold from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-700-normal.woff2?inline";
 import {
   AlignmentType,
   BorderStyle,
@@ -153,13 +154,13 @@ function generated(redact: boolean) {
 // ---------------------------------------------------------------- HTML
 
 const CSS = `
-@font-face{font-family:"Clarity City";font-weight:400;src:url(${cityRegular}) format("woff2")}
-@font-face{font-family:"Clarity City";font-weight:600;src:url(${citySemiBold}) format("woff2")}
-@font-face{font-family:"Clarity City";font-weight:700;src:url(${cityBold}) format("woff2")}
-:root{--fg:#1b2230;--muted:#5b6475;--line:#d9dee7;--soft:#f4f6f9;--accent:#0072a3;--code:#f7f8fa}
+@font-face{font-family:"Ledger Sans";font-weight:400;src:url(${cityRegular}) format("woff2")}
+@font-face{font-family:"Ledger Sans";font-weight:600;src:url(${citySemiBold}) format("woff2")}
+@font-face{font-family:"Ledger Sans";font-weight:700;src:url(${cityBold}) format("woff2")}
+:root{--fg:#1b2230;--muted:#5b6475;--line:#d9dee7;--soft:#f4f6f9;--accent:#1d6b55;--code:#f7f8fa}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:#fff;color:var(--fg);font:15px/1.55 "Clarity City","Segoe UI",Helvetica,Arial,sans-serif}
+body{margin:0;background:#fff;color:var(--fg);font:15px/1.55 "Ledger Sans","Segoe UI",Helvetica,Arial,sans-serif}
 .wrap{max-width:1100px;margin:0 auto;padding:32px 24px 64px}
 header.cover{border-bottom:3px solid var(--accent);padding-bottom:18px;margin-bottom:24px}
 header.cover .k{color:var(--accent);font-weight:600;letter-spacing:.04em;text-transform:uppercase;font-size:12px}
@@ -253,7 +254,7 @@ export function reportHtml(doc: ReportDoc, redact: boolean) {
 <header class="cover"><div class="k">VCFA Ledger · configuration report</div><h1>${esc(doc.title)}</h1><div class="sub">${esc(doc.subtitle)}</div><div class="gen">${esc(generated(redact))}</div></header>
 <nav class="toc"><h2>Contents</h2><ol>${toc}</ol></nav>
 <main>${doc.blocks.map(blockHtml).join("\n")}</main>
-<footer>${esc(generated(redact))}. Read-only documentation of the exported package; open the .vcfapkg in VCFA Ledger to browse it interactively.</footer>
+<footer>${esc(generated(redact))}. Read-only documentation of the exported package; open the .vcfapkg in VCFA Ledger to browse it interactively.<br>${esc(LEGAL_NOTE)}</footer>
 </div></body></html>`;
 }
 
@@ -296,6 +297,7 @@ export function reportMd(doc: ReportDoc) {
         break;
     }
   }
+  out.push("---", "", `_${LEGAL_NOTE}_`, "");
   return out.join("\n");
 }
 
@@ -396,6 +398,7 @@ export async function reportDocx(doc: ReportDoc, pngs: Map<string, Uint8Array>, 
     new Paragraph({ spacing: { before: 120, after: 120 }, children: [new TextRun({ text: doc.title, bold: true, size: 52 })] }),
     new Paragraph({ children: [new TextRun({ text: doc.subtitle, color: "5B6475", size: 26 })] }),
     new Paragraph({ spacing: { before: 600 }, children: [new TextRun({ text: generated(redact), color: "5B6475", size: 18 })] }),
+    new Paragraph({ spacing: { before: 120 }, children: [new TextRun({ text: LEGAL_NOTE, color: "5B6475", size: 16 })] }),
     new Paragraph({ children: [new PageBreak()] }),
     new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun("Contents")] }),
     new TableOfContents("Contents", { hyperlink: true, headingStyleRange: "1-3" }),
@@ -412,7 +415,7 @@ export async function reportDocx(doc: ReportDoc, pngs: Map<string, Uint8Array>, 
       default: { document: { run: { font: FONT, size: 20 }, paragraph: { spacing: { after: 100 } } } },
       paragraphStyles: [
         { id: "Heading1", name: "Heading 1", basedOn: "Normal", next: "Normal", quickFormat: true, run: { size: 34, bold: true, color: "1B2230", font: FONT }, paragraph: { spacing: { before: 240, after: 160 }, outlineLevel: 0, border: { bottom: { style: BorderStyle.SINGLE, size: 12, color: ACCENT, space: 4 } } } },
-        { id: "Heading2", name: "Heading 2", basedOn: "Normal", next: "Normal", quickFormat: true, run: { size: 28, bold: true, color: "0B3A53", font: FONT }, paragraph: { spacing: { before: 280, after: 120 }, outlineLevel: 1 } },
+        { id: "Heading2", name: "Heading 2", basedOn: "Normal", next: "Normal", quickFormat: true, run: { size: 28, bold: true, color: "1D6B55", font: FONT }, paragraph: { spacing: { before: 280, after: 120 }, outlineLevel: 1 } },
         { id: "Heading3", name: "Heading 3", basedOn: "Normal", next: "Normal", quickFormat: true, run: { size: 24, bold: true, color: ACCENT, font: FONT }, paragraph: { spacing: { before: 240, after: 100 }, outlineLevel: 2, keepNext: true } },
         { id: "Heading4", name: "Heading 4", basedOn: "Normal", next: "Normal", quickFormat: true, run: { size: 19, bold: true, color: "5B6475", allCaps: true, font: FONT }, paragraph: { spacing: { before: 160, after: 60 }, outlineLevel: 3, keepNext: true } },
         { id: "Title", name: "Title", basedOn: "Normal", next: "Normal", run: { size: 34, bold: true, font: FONT }, paragraph: { spacing: { after: 200 } } },

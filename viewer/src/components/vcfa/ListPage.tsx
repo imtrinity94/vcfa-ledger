@@ -5,7 +5,7 @@ import { ItemIcon } from "./Catalog";
 import { aa, cciSummary, classSizing, conditionStatus, detailRows, fmtCost, fmtCpu, fmtGb, metaOf, readUtilization, specOf } from "../../lib/allapps";
 
 /**
- * VCF Automation style list pages (Clarity datagrid): one per left-nav entry.
+ * List pages, one per left-nav entry, with the columns VCF Automation shows.
  * Read-only; every row opens the full object page.
  */
 
@@ -747,7 +747,7 @@ function ObjectList({ kind, title, ledger, onNav, embedded }: { kind: Kind; titl
           ptypes.length > 1 ? (
             <label className="vc-filter">
               <select value={ptype} onChange={(e) => setPtype(e.target.value)} aria-label="Filter by policy type">
-                <option value="">FILTER: ALL TYPES</option>
+                <option value="">All types</option>
                 {ptypes.map((t) => (
                   <option key={t}>{t}</option>
                 ))}
@@ -1264,7 +1264,7 @@ function RegionsPage({ ledger, onNav }: { ledger: Ledger; onNav: (k: string) => 
           <Fragment key={r.o.key}>
             <div className="vl-row aa-reg-row">
               <button className="aa-expand" aria-expanded={open === r.o.key} title={open === r.o.key ? "Collapse" : "Expand"} onClick={() => { setOpen(open === r.o.key ? null : r.o.key); setZoneTab(0); setVmPage(0); }}>
-                {open === r.o.key ? "«" : "»"}
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden style={{ transform: `rotate(${open === r.o.key ? 90 : 0}deg)`, transition: "transform .15s" }}><path d="m9 6 6 6-6 6" /></svg>
               </button>
               <span className="vl-name"><a role="button" tabIndex={0} onClick={() => onNav(r.o.key)} onKeyDown={(e) => e.key === "Enter" && onNav(r.o.key)}>{r.o.name}</a></span>
               <span>{r.zones.length}</span>
@@ -1272,7 +1272,7 @@ function RegionsPage({ ledger, onNav }: { ledger: Ledger; onNav: (k: string) => 
               <span className="aa-reg-use">
                 <UseBar label="CPU" used={r.cpu[0]} avail={r.cpu[1]} fmt={fGHz} tone="cpu" />
                 <UseBar label="Memory" used={r.mem[0]} avail={r.mem[1]} fmt={fGB} tone="mem" />
-                <UseBar label="Storage" used={r.sto[0]} avail={r.sto[1]} fmt={fTB} tone="cpu" />
+                <UseBar label="Storage" used={r.sto[0]} avail={r.sto[1]} fmt={fTB} tone="sto" />
               </span>
             </div>
             {open === r.o.key && (
@@ -1282,7 +1282,7 @@ function RegionsPage({ ledger, onNav }: { ledger: Ledger; onNav: (k: string) => 
                 <div className="aa-reg-use">
                   <UseBar label="CPU" used={r.cpu[0]} avail={r.cpu[1]} fmt={fGHz} tone="cpu" />
                   <UseBar label="Memory" used={r.mem[0]} avail={r.mem[1]} fmt={fGB} tone="mem" />
-                  <UseBar label="Storage" used={r.sto[0]} avail={r.sto[1]} fmt={fTB} tone="cpu" />
+                  <UseBar label="Storage" used={r.sto[0]} avail={r.sto[1]} fmt={fTB} tone="sto" />
                 </div>
                 <div className="aa-reg-two">
                   <div>

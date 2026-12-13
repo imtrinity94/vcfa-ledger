@@ -93,7 +93,7 @@ export interface Section {
   nav: NavGroup[];
 }
 
-// Clarity-style outline icon paths for the left navigation
+// Ledger outline icon paths for the left navigation
 const I = {
   catalog: "M4 4h4v16H4zM10 4h4v16h-4zM16 5l4 1-3 14-4-1z",
   template: "M5 3h14v18H5zM9 8h2v2H9zM13 13h2v2h-2zM10 10l4 3",

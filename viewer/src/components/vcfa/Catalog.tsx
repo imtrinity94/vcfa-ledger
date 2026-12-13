@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { readJson, type Ledger, type LedgerObject } from "../../lib/ledger";
 
 /**
- * Read-only replica of the VCF Automation Service Broker "Consume > Catalog" page.
+ * Read-only Catalog page: the items, projects and forms a "Consume > Catalog" view lists.
  * Nothing is trimmed away: long descriptions expand in place, and each card also
  * shows the item type and content source, which the real page keeps out of sight.
  */
@@ -126,7 +126,7 @@ export function Catalog({ ledger, onNav }: { ledger: Ledger; onNav: (key: string
             <path d="M3 4h18l-7 8.5V19l-4 2v-8.5z" />
           </svg>
           <select value={project} onChange={(e) => setProject(e.target.value)} aria-label="Filter by project">
-            <option value="">FILTER: ALL PROJECTS</option>
+            <option value="">All projects</option>
             {allProjects.map((p) => (
               <option key={p} value={p}>
                 {p}
@@ -177,10 +177,12 @@ export function Catalog({ ledger, onNav }: { ledger: Ledger; onNav: (key: string
           {shown.map(({ o, projects, src, tpl, typeName, desc }) => (
             <div className="vc-card" key={o.key} role="button" tabIndex={0} onClick={() => onNav(o.key)} onKeyDown={(e) => e.key === "Enter" && onNav(o.key)}>
               <div className="vc-card-body">
-                <div className="vc-icon">
-                  <ItemIcon o={o} l={ledger} />
+                <div className="vc-item-row">
+                  <div className="vc-icon">
+                    <ItemIcon o={o} l={ledger} />
+                  </div>
+                  <div className="vc-name">{o.name}</div>
                 </div>
-                <div className="vc-name">{o.name}</div>
                 <Desc text={desc} />
               </div>
               <dl className="vc-meta">
@@ -204,7 +206,8 @@ export function Catalog({ ledger, onNav }: { ledger: Ledger; onNav: (key: string
                 )}
               </dl>
               <div className="vc-foot">
-                <span>VIEW DETAILS</span>
+                <span>View details</span>
+                <span aria-hidden>→</span>
               </div>
             </div>
           ))}

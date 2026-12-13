@@ -31,19 +31,19 @@
   --bad-soft: #fdecea;
   --console-bg: #0f172a;
   --console-fg: #d6e2f0;
-  --topbar-bg: #0d233a;
-  --topbar-fg: #ffffff;
-  --topbar-muted: #a9bdd0;
+  --topbar-bg: #fbfaf6;
+  --topbar-fg: #1c2220;
+  --topbar-muted: #646d68;
   --topbar-hover: rgb(255 255 255 / 0.10);
   --topbar-active: rgb(255 255 255 / 0.16);
-  --topbar-border: #0d233a;
+  --topbar-border: #e3dfd4;
   --topbar-line: rgb(255 255 255 / 0.22);
-  --side-bg: #e3eaed;
-  --side-border: #cfd8dc;
+  --side-bg: #fbfaf6;
+  --side-border: #e3dfd4;
   --side-hover: rgb(255 255 255 / 0.55);
-  --side-active: #ffffff;
-  --side-active-fg: #0d233a;
-  --side-active-bar: #0072a3;
+  --side-active: #e1eee8;
+  --side-active-fg: #1d6b55;
+  --side-active-bar: #1d6b55;
   --side-input: #ffffff;
   --brand-ink: #172033;
   --brand-amber: #F2A60D;
@@ -52,7 +52,7 @@
   --dot: #d5dbe4;
   --shadow: 0 1px 2px rgb(16 24 40 / 0.05);
   --radius: 10px;
-  --mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+  --mono: "Ledger Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -168,7 +168,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 14px/1.5 "Clarity City", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 14px/1.5 "Ledger Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 button { font: inherit; color: inherit; }
@@ -750,8 +750,8 @@ tr:hover .val-btn, .val-btn:focus-visible, .val-cell:has(.code-edited) .val-btn 
 
 /* ---- Typing role line ---- */
 .lp-type { font-size: 1.25rem; font-weight: 600; margin: 0; min-height: 1.6em; color: var(--muted, #5b6b7b); }
-.lp-type-word { color: var(--accent, #0072a3); }
-.lp-type-caret { display: inline-block; width: 2px; height: 1.1em; margin-left: 2px; vertical-align: -0.15em; background: var(--accent, #0072a3); animation: lp-caret 1s steps(1) infinite; }
+.lp-type-word { color: var(--accent); }
+.lp-type-caret { display: inline-block; width: 2px; height: 1.1em; margin-left: 2px; vertical-align: -0.15em; background: var(--accent); animation: lp-caret 1s steps(1) infinite; }
 @keyframes lp-caret { 50% { opacity: 0; } }
 
 /* ---- Package signer ---- */
@@ -764,11 +764,11 @@ tr:hover .val-btn, .val-btn:focus-visible, .val-cell:has(.code-edited) .val-btn 
 .sign-title { margin: .2rem 0 0; font-size: 1.9rem; }
 .sign-lede { margin: 0; line-height: 1.55; }
 .sign-step h3, .sign-done h3 { display: flex; align-items: center; gap: .55rem; margin: 0 0 .8rem; }
-.sign-n { display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--accent, #0072a3); color: #fff; font-size: .85rem; }
+.sign-n { display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--accent); color: #fff; font-size: .85rem; }
 .sign-file { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
 .sign-modes { display: flex; flex-direction: column; gap: .4rem; margin-bottom: .9rem; }
 .sign-modes label { display: flex; gap: .5rem; align-items: center; padding: .5rem .7rem; border: 1px solid var(--border, #d0d7de); border-radius: 6px; cursor: pointer; flex-wrap: wrap; }
-.sign-modes label.on { border-color: var(--accent, #0072a3); background: color-mix(in srgb, var(--accent, #0072a3) 7%, transparent); }
+.sign-modes label.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .sign-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .8rem; }
 .sign-field { display: flex; flex-direction: column; gap: .25rem; }
 .sign-field > span { font-weight: 600; font-size: .88rem; }

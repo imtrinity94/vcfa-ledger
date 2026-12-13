@@ -1,6 +1,6 @@
 {
   "name": "vcfa-ledger",
-  "version": "2026.20.1",
+  "version": "2026.21.0",
   "private": true,
   "description": "VCFA Ledger: browse VCF Automation 9.x VM Apps packages (.vcfapkg) in your browser - templates, catalog, policies, subscriptions, ABX",
   "author": "imtrinity94",
@@ -13,7 +13,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@cds/city": "^1.1.0",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/ibm-plex-sans": "^5.3.1",
     "@vercel/analytics": "^2.0.1",
     "docx": "^9.15.1",
     "highlight.js": "^11.12.0",

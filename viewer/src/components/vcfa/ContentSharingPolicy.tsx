@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { Ledger, LedgerObject } from "../../lib/ledger";
 
 /**
- * Read-only replica of the VCF Automation Service Broker page
+ * Read-only content sharing page, with the fields VCF Automation stores for
  * Content & Policies > Policies > Definitions > (Content Sharing policy).
  */
 
@@ -69,11 +69,10 @@ export function VxCheck({ on, label }: { on: boolean; label?: ReactNode }) {
 }
 
 function SourceIcon() {
-  // Clarity "blocks" style icon VCFA uses for content sources in the sharing grid
+  // content source: stacked trays
   return (
-    <svg className="vx-src-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
-      <path d="M12 2.8 20 7.4v9.2L12 21.2 4 16.6V7.4z" />
-      <path d="M4 7.4 12 12l8-4.6M12 12v9.2" />
+    <svg className="vx-src-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden>
+      <path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z" />
     </svg>
   );
 }

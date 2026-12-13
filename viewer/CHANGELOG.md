@@ -2,6 +2,21 @@
 
 Year-based versions (YEAR.MINOR.PATCH), single source in `package.json`.
 
+## 2026.21.0 - 2026-12-13
+
+- The Ledger's own design, so it no longer looks like the VCF Automation portal. Pages, tabs, left menus and columns stay exactly where they were; only the look changed:
+  - IBM Plex Sans and Plex Mono instead of the Clarity City font
+  - warm paper background with an ink-green accent, in light and dark, instead of the portal blue and navy header
+  - light header with a rule, section tabs as pills, left menu items as rounded inset rows
+  - open tables without column rules, rounded corners, boxed and rounded form fields
+  - catalog cards with the icon beside the name and a "View details →" footer
+  - own glyphs for vRO workflow steps (the Orchestrator client's icons are gone) and for content sources
+  - usage bars and project cards in the Ledger's series colours
+  - sentence case filters ("All projects", "All types") and read-only marks
+- Not-affiliated note on the start page, at the foot of every package view, and in the HTML report and Word export: "not affiliated with, endorsed by or supported by Broadcom; VCF Automation and VMware Cloud Foundation are trademarks of Broadcom"
+- Exported reports use the same font and accent
+- Fixed: the region panel stayed white in dark mode
+
 ## 2026.20.1 - 2026-12-13
 
 - How do I get a .vcfapkg?: lists the collector's new `-Items` option (pick objects as type:name on the command line)

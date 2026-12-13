@@ -71,7 +71,7 @@ export function Landing({
                 <rect x="3" y="4" width="18" height="12" rx="1.5" />
                 <path d="M8 20h8M12 16v4" />
               </svg>
-              Best viewed on a computer. It works on a phone, but the portal-style tables are wide.
+              Best viewed on a computer. It works on a phone, but the tables are wide.
             </p>
           </div>
         </div>
@@ -113,6 +113,7 @@ export function Landing({
         <span>
           Sister tool of <a href="https://vro-package-viewer.vercel.app/" target="_blank" rel="noreferrer">vRO Peekage</a>
         </span>
+        <p className="legal-note lp-legal">VCFA Ledger is an independent, community-made tool. It is not affiliated with, endorsed by or supported by Broadcom. VCF Automation and VMware Cloud Foundation are trademarks of Broadcom Inc. or its subsidiaries.</p>
       </footer>
     </main>
   );

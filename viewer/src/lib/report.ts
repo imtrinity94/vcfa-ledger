@@ -151,7 +151,7 @@ export function diagramSvg(start: LedgerObject, l: Ledger, red: (t: string) => s
   };
   const parts: string[] = [];
   parts.push(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="Clarity City, Segoe UI, Helvetica, Arial, sans-serif">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="Ledger Sans, IBM Plex Sans, Segoe UI, Helvetica, Arial, sans-serif">`,
     `<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8a94a6"/></marker></defs>`,
     `<rect width="100%" height="100%" fill="#ffffff"/>`,
   );

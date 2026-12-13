@@ -1,3 +1,4 @@
+import { LEGAL_NOTE } from "./lib/legal";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Analytics } from "@vercel/analytics/react";
 import { formatBytes, parseLedger, type Ledger } from "./lib/ledger";
@@ -406,6 +407,7 @@ export default function App() {
                 </>
               )}
               {view.kind === "object" && !obj && <p className="muted">Object not found in this package.</p>}
+              <footer className="app-legal"><p className="legal-note">{LEGAL_NOTE}</p></footer>
             </main>
           </div>
         </>

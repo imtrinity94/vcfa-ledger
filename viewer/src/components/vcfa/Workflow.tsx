@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { readJson, relLabel, type Ledger, type LedgerObject } from "../../lib/ledger";
-import { VRO_ICONS } from "../../lib/vroIcons";
 import { KindIcon } from "../Icons";
 
 /** vRO workflow summary page: folder, version, inputs / outputs and the step outline. No scripts. */
@@ -8,7 +7,7 @@ import { KindIcon } from "../Icons";
 type J = Record<string, unknown>;
 const str = (v: unknown) => (v === undefined || v === null ? "" : String(v));
 
-// workflow item type -> Orchestrator icon (from WDT4vRO) and readable label
+// workflow item type -> Ledger step glyph and readable label
 const STEP: Record<string, { icon: string; label: string }> = {
   task: { icon: "scriptable-task", label: "Scriptable task" },
   "custom-condition": { icon: "decision-activity", label: "Decision" },
@@ -32,11 +31,36 @@ const STEP: Record<string, { icon: string; label: string }> = {
   start: { icon: "start", label: "Start" },
 };
 
+// The Ledger's own step glyphs (24px, stroked). Shape tells the kind of step at a glance.
+const GLYPH: Record<string, string> = {
+  start: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM10 9l5 3-5 3z",
+  end: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM9 9h6v6H9z",
+  "scriptable-task": "M4 6h16v12H4zM7.5 10l2 2-2 2M11.5 14h4",
+  action: "M4 6h16v12H4zM9 9.5l-2 2.5 2 2.5M15 9.5l2 2.5-2 2.5",
+  condition: "M12 3l9 9-9 9-9-9zM12 9v3.5M12 15.5h.01",
+  "decision-activity": "M12 3l9 9-9 9-9-9zM9 12h6M12 9v6",
+  switch: "M12 3l9 9-9 9-9-9zM8.5 12h7M12 8.5v7M9.5 9.5l5 5",
+  workflow: "M4 5h7v6H4zM13 13h7v6h-7zM7.5 11v5H13",
+  "workflow-async": "M4 5h7v6H4zM13 13h7v6h-7zM7.5 11v5H13M16 5h4M18 3v4",
+  "workflow-schedule": "M4 5h7v6H4zM17 14a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM17 15.5V17l1 .8M7.5 11v5H13",
+  foreach: "M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4",
+  multiple: "M4 4h9v7H4zM7 7h9v7H7zM10 10h10v10H10z",
+  input: "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM5 20a7 7 0 0 1 14 0",
+  "waiting-timer": "M12 5a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9v4l2.5 2M10 2h4",
+  "waiting-event": "M6 10a6 6 0 0 1 12 0v4l2 3H4l2-3zM10 20h4",
+  exception: "M12 3 2.5 20h19zM12 10v4.5M12 17.5h.01",
+  "error-handler": "M12 3l8 3v6c0 4.4-3.4 8-8 9-4.6-1-8-4.6-8-9V6zM12 8.5v4M12 15.5h.01",
+};
+
 function StepIcon({ type }: { type: string }) {
   const key = STEP[type]?.icon;
-  const svg = key ? VRO_ICONS[key] : undefined;
-  if (!svg) return <span className="wf-step-dot" aria-hidden />;
-  return <img className="wf-step-ico" src={`data:image/svg+xml;utf8,${encodeURIComponent(svg)}`} alt="" width={22} height={22} />;
+  const d = key ? GLYPH[key] : undefined;
+  if (!d) return <span className="wf-step-dot" aria-hidden />;
+  return (
+    <svg className="wf-step-ico" width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={d} />
+    </svg>
+  );
 }
 
 function Params({ list }: { list: J[] }) {

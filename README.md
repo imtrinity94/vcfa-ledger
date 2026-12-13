@@ -1,6 +1,6 @@
 # VCFA Ledger
 
-**Viewer:** https://vcfa-ledger.vercel.app (best viewed on a computer: it works on a phone, but the portal-style tables are wide)
+**Viewer:** https://vcfa-ledger.vercel.app (best viewed on a computer: it works on a phone, but the tables are wide)
 
 Capture, track and view everything you customise in a **VCF Automation 9.x** organization: cloud templates, catalog, custom forms, policies, subscriptions, ABX actions, property groups and custom resources, plus the infrastructure configuration behind them. For a **VM Apps** org that is cloud accounts, cloud zones, image and flavor mappings, network and storage profiles and tags; for an **All Apps** org (collector 2026.5.0+) it is regions, zones, namespaces, namespace classes, VM and storage classes, content libraries, VPCs, connectivity profiles, transit gateways, IP blocks, projects, users, groups, roles and service accounts.
 
@@ -11,7 +11,7 @@ The project has two parts:
 | Part | Status | What it does |
 |---|---|---|
 | `collector/Export-VCFALedgerPackage.ps1` | 2026.11.1 | PowerShell 5.1 script. Logs into one VM Apps or All Apps org and writes a `.vcfapkg` package (read-only, GET calls only; `-IncludeUtilization` adds three read-only metrics requests on All Apps). |
-| `viewer/` | 2026.20.0 | Web app that opens a `.vcfapkg` in the browser, laid out like the VCF Automation UI (tabs, left nav, list pages, catalog, request forms, policy pages), read-only. |
+| `viewer/` | 2026.21.0 | Web app that opens a `.vcfapkg` in the browser and organizes the data the way VCF Automation does (same tabs, menus and columns, so things are where you expect them), in the Ledger's own design. Read-only. |
 
 ## Collector
 
@@ -137,3 +137,7 @@ Year-based `YEAR.MINOR.PATCH`, kept separately for the collector and the viewer:
 - **PATCH** goes up for fixes and small tweaks
 
 Collector changes are in [CHANGELOG.md](CHANGELOG.md), viewer changes in [viewer/CHANGELOG.md](viewer/CHANGELOG.md).
+
+## Trademarks
+
+VCFA Ledger is an independent, community-made tool. It is not affiliated with, endorsed by or supported by Broadcom. VCF Automation, VMware Cloud Foundation and VCF Operations Orchestrator are trademarks of Broadcom Inc. or its subsidiaries; they are named here only to say what the tool works with.
