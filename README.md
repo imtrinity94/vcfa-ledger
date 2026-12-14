@@ -10,7 +10,7 @@ The project has two parts:
 
 | Part | Status | What it does |
 |---|---|---|
-| `collector/Export-VCFALedgerPackage.ps1` | 2026.11.1 | PowerShell 5.1 script. Logs into one VM Apps or All Apps org and writes a `.vcfapkg` package (read-only, GET calls only; `-IncludeUtilization` adds three read-only metrics requests on All Apps). |
+| `collector/Export-VCFALedgerPackage.ps1` | 2026.11.2 | PowerShell 5.1 script. Logs into one VM Apps or All Apps org and writes a `.vcfapkg` package (read-only, GET calls only; `-IncludeUtilization` adds three read-only metrics requests on All Apps). |
 | `viewer/` | 2026.23.0 | Web app that opens a `.vcfapkg` in the browser and organizes the data the way VCF Automation does (same tabs, menus and columns, so things are where you expect them), in the Ledger's own design. Read-only. |
 
 ## Collector
@@ -28,7 +28,7 @@ The project has two parts:
 .\Export-VCFALedgerPackage.ps1
 ```
 
-It asks for the FQDN, organization, TLS check and credentials. Useful switches:
+It asks for the FQDN, organization, TLS check and credentials (in the console), then checks that the appliance answers on port 443 (through the system proxy if one is set) before it logs in, so an unreachable host fails in seconds with a message instead of hanging. Useful switches:
 
 | Switch | Effect |
 |---|---|
@@ -42,6 +42,8 @@ It asks for the FQDN, organization, TLS check and credentials. Useful switches:
 | `-NoArchive` | Write the folder only, no `.vcfapkg` zip |
 | `-OutputPath` | Where the `VM Apps - <org>` / `All Apps - <org>` folder goes (default: current folder) |
 | `-IncludeUtilization` | All Apps only: also record utilization at export time (CPU, memory, storage per organization, project and namespace) in `utilization.json`. It is a POST of a `UtilizationMetricsRequest` that is only computed and answered, the same request the portal's Projects page sends; without the switch the collector makes GET calls only |
+| `-TimeoutSec` | Seconds before one REST call is given up (default 60). Raise it for a slow appliance or proxy |
+| `-CredentialDialog` | Ask for credentials in the Windows `Get-Credential` dialog instead of in the console |
 | `-OrgType` | `Auto` (default), `VMApps` or `AllApps`. Auto works it out after login; set it only if the detection is wrong |
 
 ### Pick objects on the command line (`-Items`)

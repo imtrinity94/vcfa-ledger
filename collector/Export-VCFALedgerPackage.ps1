@@ -95,13 +95,18 @@ param(
     [ValidateSet('Auto', 'VMApps', 'AllApps')]
     [string]$OrgType = 'Auto',
     # All Apps: also record utilization at export time (one read-only metrics request per scope, a POST)
-    [switch]$IncludeUtilization
+    [switch]$IncludeUtilization,
+    # seconds before a single REST call is given up (no answer from the appliance or a proxy)
+    [ValidateRange(5, 3600)]
+    [int]$TimeoutSec = 60,
+    # ask for credentials in the Windows dialog (Get-Credential) instead of in the console
+    [switch]$CredentialDialog
 )
 
 $ErrorActionPreference = 'Stop'
 $ItemSpec = @($ItemList | Where-Object { "$_".Trim() })
 $ToolName    = 'VCFA Ledger Collector'
-$ToolVersion = '2026.11.1'
+$ToolVersion = '2026.11.2'
 $FormatVersion = '1.0'
 
 # =====================================================================================
@@ -207,11 +212,16 @@ function Get-ObjPath([string]$Folder, [string]$Name, [string]$Id, [string]$Ext) 
 # =====================================================================================
 
 function Initialize-Tls {
+    Write-Host '  Setting up TLS (TLS 1.2 enabled' -NoNewline -ForegroundColor Gray
+    if ($script:Conn.Skip) { Write-Host ', certificate check skipped' -NoNewline -ForegroundColor Gray }
+    Write-Host ')' -ForegroundColor Gray
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     } catch { }
     if ($script:Conn.Skip -and $PSVersionTable.PSVersion.Major -lt 6) {
         if (-not ('LedgerTrustAll' -as [type])) {
+            # Add-Type compiles C# with csc.exe; antivirus can hold that for a while on a locked-down host
+            Write-Host '  Compiling the trust-all certificate helper (Add-Type) ...' -ForegroundColor Gray
             Add-Type -TypeDefinition @"
 using System.Net;
 using System.Security.Cryptography.X509Certificates;
@@ -225,9 +235,48 @@ public class LedgerTrustAll : ICertificatePolicy {
 }
 
 function Get-WebOpts {
-    $o = @{ UseBasicParsing = $true }
+    $o = @{ UseBasicParsing = $true; TimeoutSec = $TimeoutSec }
     if ($script:Conn.Skip -and $PSVersionTable.PSVersion.Major -ge 6) { $o.SkipCertificateCheck = $true }
     return $o
+}
+
+# Fails fast (instead of hanging) when the name does not resolve or nothing answers on the port.
+# When the system proxy handles this host, the proxy is tested instead (the host may not resolve locally).
+function Test-VcfaReachable([string]$HostName, [int]$Port = 443, [int]$TimeoutMs = 10000) {
+    $proxy = $null
+    try {
+        $u = New-Object Uri("https://${HostName}:$Port/")
+        $p = [Net.WebRequest]::DefaultWebProxy
+        if ($p -and -not $p.IsBypassed($u)) { $proxy = $p.GetProxy($u) }
+        if ($proxy -and $proxy.Authority -eq $u.Authority) { $proxy = $null }
+    } catch { }
+    if ($proxy) {
+        Write-Host "  System proxy settings send HTTPS for this host through $proxy" -ForegroundColor Yellow
+        $HostName = $proxy.Host; $Port = $proxy.Port
+    }
+    Write-Host "  Resolving $HostName ..." -ForegroundColor Gray
+    try { $addrs = @([Net.Dns]::GetHostAddresses($HostName)) }
+    catch {
+        $m = if ($_.Exception.InnerException) { $_.Exception.InnerException.Message } else { $_.Exception.Message }
+        throw "Cannot resolve '$HostName' (DNS): $m"
+    }
+    Write-Host "  $HostName = $(($addrs | ForEach-Object { $_.IPAddressToString }) -join ', ')" -ForegroundColor Gray
+    $secs = [int]($TimeoutMs / 1000)
+    Write-Host "  Connecting to ${HostName}:$Port (timeout $secs s) ..." -ForegroundColor Gray
+    $client = New-Object Net.Sockets.TcpClient
+    try {
+        $ar = $client.BeginConnect($HostName, $Port, $null, $null)
+        if (-not $ar.AsyncWaitHandle.WaitOne($TimeoutMs, $false)) {
+            throw "No answer from ${HostName}:$Port within $secs s (firewall, wrong FQDN, or this host needs a proxy)."
+        }
+        try { $client.EndConnect($ar) }
+        catch {
+            $m = if ($_.Exception.InnerException) { $_.Exception.InnerException.Message } else { $_.Exception.Message }
+            throw "Cannot connect to ${HostName}:${Port}: $m"
+        }
+    }
+    finally { $client.Close() }
+    Write-Host '  OK - port reachable' -ForegroundColor Green
 }
 
 function Get-Header($Resp, [string]$Name) {
@@ -277,7 +326,9 @@ function Connect-Vcfa {
         }
         catch {
             $lastErr = $_
-            if ((Get-StatusCode $_) -eq 401) { break }
+            # 401: wrong credentials; 0: no HTTP answer at all (timeout, DNS, TLS) - other API versions will not help
+            $sc = Get-StatusCode $_
+            if ($sc -eq 401 -or $sc -eq 0) { break }
         }
     }
     if ($lastErr) { throw "Login failed: $(Get-ErrMsg $lastErr)" }
@@ -933,8 +984,18 @@ if (-not $UseApiToken -and -not $Credential) {
         else { $sec = ConvertTo-SecureString $Preset.Password -AsPlainText -Force }
         $Credential = New-Object System.Management.Automation.PSCredential($Preset.Username, $sec)
     }
-    else {
+    elseif ($CredentialDialog) {
+        Write-Host '  Opening the credential dialog (it can open behind this window) ...' -ForegroundColor Gray
         $Credential = Get-Credential -Message "VCF Automation credentials for organization '$Organization' (user or user@$Organization)"
+    }
+    else {
+        # Console prompts: Windows PowerShell 5.1's Get-Credential opens a dialog that often lands behind
+        # the console (RDP, jump hosts, Windows Terminal) and looks like a hang
+        Write-Host "  Credentials for organization '$Organization' (user or user@$Organization)" -ForegroundColor Gray
+        $u = Read-Host '  Username'
+        if (-not "$u".Trim()) { throw 'No username supplied.' }
+        $sec = Read-Host -AsSecureString '  Password'
+        $Credential = New-Object System.Management.Automation.PSCredential("$u".Trim(), $sec)
     }
     if (-not $Credential) { throw 'No credentials supplied.' }
 }
@@ -943,10 +1004,24 @@ $script:Conn = @{ Base = "https://$Fqdn"; Skip = [bool]$SkipCertificateCheck; To
 $script:Log = New-Object System.Collections.Generic.List[object]
 $script:UsedPaths = @{}
 $script:AuthInfo = ''
+
+Write-Step "Checking connection to $Fqdn"
+$fqdnHost = $Fqdn; $fqdnPort = 443
+if ($Fqdn -match '^(.+):(\d+)$') { $fqdnHost = $Matches[1]; $fqdnPort = [int]$Matches[2] }
+try { Test-VcfaReachable $fqdnHost $fqdnPort }
+catch { Write-Host "  $($_.Exception.Message)" -ForegroundColor Red; exit 1 }
 Initialize-Tls
 
 Write-Step "Logging in to $Fqdn / $Organization"
-$script:Conn.Token = Connect-Vcfa
+Write-Host "  POST /cloudapi/1.0.0/sessions (timeout $TimeoutSec s per call) ..." -ForegroundColor Gray
+try { $script:Conn.Token = Connect-Vcfa }
+catch {
+    $m = Get-ErrMsg $_
+    if ($m -match '(?i)timed? ?out') { $m += " - the appliance or a proxy did not answer within $TimeoutSec s (try -TimeoutSec 180, or check the system proxy settings)" }
+    elseif ($m -match '(?i)trust relationship|SSL/TLS|certificate') { $m += ' - answer y to the certificate question, or run with -SkipCertificateCheck' }
+    Write-Host "  $m" -ForegroundColor Red
+    exit 1
+}
 Write-Host "  OK - $($script:AuthInfo)" -ForegroundColor Green
 
 # The organization record as VCF Automation keeps it (kept in the manifest, so the org type it carries is on file)

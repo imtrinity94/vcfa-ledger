@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026.11.2 - 2026-12-14
+
+- Fix: on Windows PowerShell 5.1 the collector seemed to hang right after the TLS question. The next step was `Get-Credential`, which on 5.1 opens a Windows dialog that often lands behind the console (RDP, jump hosts, Windows Terminal), with nothing printed in the console. Username and password are now asked in the console; `-CredentialDialog` brings the dialog back
+- Before logging in, the collector resolves the FQDN and opens a TCP connection to port 443 (10 s timeout; the proxy is tested instead when the system proxy handles the host), so a wrong FQDN, a firewall or a missing proxy fails in seconds with a clear message
+- Every REST call has a timeout: `-TimeoutSec` (default 60). Before, a call that got no answer could wait indefinitely
+- Login stops at the first error with no HTTP answer (timeout, TLS, DNS) instead of retrying it once per API version, and prints a hint for timeouts and certificate errors
+- Status lines for each start-up step (TLS setup, compiling the certificate helper on 5.1, the login call)
+
 ## 2026.11.1 - 2026-12-13
 
 - All Apps: faster export. The Cloud Consumption Interface walk now reads only the resource types the Ledger uses (namespaces, namespace classes and configs, VPCs and networking, firewall, project roles, plus the infrastructure policy count). Before, it listed every type the CCI publishes (about 70 in the lab, many once per project) and kept only about 20; the rest (network services, policy schemas and templates, VPN profiles, copies of blueprints and catalog items) were fetched and thrown away
