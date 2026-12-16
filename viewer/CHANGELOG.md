@@ -2,6 +2,11 @@
 
 Year-based versions (YEAR.MINOR.PATCH), single source in `package.json`.
 
+## 2026.23.1 - 2026-12-16
+
+- Catalog item: a custom form whose status is OFF shows as "saved, disabled" in grey (it was a green "yes · OFF"), and the request preview uses the default form, as requesters see it. Same wording in the report
+- vRO workflows linked from workflow catalog items (`externalId`) and vRO content sources (`config.workflows`), also for packages made by older collectors
+
 ## 2026.23.0 - 2026-12-13
 
 - Home page: "Export everything" card with a Download .zip button, as in vRO Peekage. One click builds the documentation zip (HTML report, Word LLD, Markdown, inventory, diagrams, sources) with progress shown on the card; "Hide host and user names first" opens the Export dialog with the redaction option
