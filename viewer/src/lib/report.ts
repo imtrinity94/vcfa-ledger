@@ -289,7 +289,7 @@ function objectBlocks(o: LedgerObject, l: Ledger): Block[] {
           ["Item type", s((j?.type as J | undefined)?.name) || s(m.type)],
           ["Shared with projects", projects.join(", ") || "—"],
           ["Request limit", s(j?.bulkRequestLimit) || "—"],
-          ["Custom form", form ? `Yes${form.status ? ` (${s(form.status)})` : ""}` : "No"],
+          ["Custom form", form ? (/^off$/i.test(s(form.status)) ? "Saved, disabled (requesters see the default form)" : `Yes${form.status ? ` (${s(form.status)})` : ""}`) : "No"],
           ["Source object", s(j?.externalId) || "—"],
         ],
       });
