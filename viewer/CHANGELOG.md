@@ -2,6 +2,10 @@
 
 Year-based versions (YEAR.MINOR.PATCH), single source in `package.json`.
 
+## 2026.23.2 - 2026-12-24
+
+- "How do I get a .vcfapkg?": the Windows steps now start with `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force`, so the collector runs on machines where scripts are disabled. It applies to that PowerShell window only
+
 ## 2026.23.0 - 2026-12-13
 
 - Home page: "Export everything" card with a Download .zip button, as in vRO Peekage. One click builds the documentation zip (HTML report, Word LLD, Markdown, inventory, diagrams, sources) with progress shown on the card; "Hide host and user names first" opens the Export dialog with the redaction option
