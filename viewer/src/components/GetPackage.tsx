@@ -146,6 +146,14 @@ export function GetPackage({ onClose, onPick }: { onClose: () => void; onPick?: 
                 </tbody>
               </table>
             </details>
+            {os === "win" && (
+              <>
+                <p className="gp-note">
+                  <strong>Optional, when the script has finished:</strong> put this window back on the computer's own execution policy. Closing the window does the same:
+                </p>
+                <Cmd text="Set-ExecutionPolicy -Scope Process -ExecutionPolicy Undefined -Force" />
+              </>
+            )}
           </li>
 
           <li>

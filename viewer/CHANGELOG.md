@@ -2,6 +2,10 @@
 
 Year-based versions (YEAR.MINOR.PATCH), single source in `package.json`.
 
+## 2026.23.3 - 2026-12-24
+
+- "How do I get a .vcfapkg?": optional last Windows step that puts the PowerShell window back on the computer's own execution policy after the run
+
 ## 2026.23.2 - 2026-12-24
 
 - "How do I get a .vcfapkg?": the Windows steps now start with `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force`, so the collector runs on machines where scripts are disabled. It applies to that PowerShell window only
