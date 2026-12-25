@@ -256,6 +256,20 @@ export async function parseLedger(buf: ArrayBuffer, fileName: string): Promise<L
       if (m && manifest.objects.some((x) => x.key === `template|${m[1]}`)) manifest.links.push({ from: o.key, to: `template|${m[1]}`, rel: "publishes" });
     }
   }
+  // Collectors before 2026.11.3 did not link vRO workflows from catalog items (externalId) or vRO content sources (config.workflows[].id)
+  const addLink = (from: string, to: string, rel: string) => {
+    if (!manifest.links.some((l) => l.from === from && l.to === to)) manifest.links.push({ from, to, rel });
+  };
+  for (const o of manifest.objects) {
+    if (o.type === "catalog-item" && /vro/i.test(String(o.meta?.type ?? ""))) {
+      const ext = String(fileJson(o.path)?.externalId ?? "");
+      if (ext && !ext.includes("/")) addLink(o.key, `vro-workflow|${ext}`, "runs");
+    }
+    if (o.type === "content-source" && /vro/i.test(String(o.meta?.typeId ?? ""))) {
+      const wfs = (fileJson(o.path)?.config as { workflows?: { id?: string }[] } | undefined)?.workflows;
+      for (const w of Array.isArray(wfs) ? wfs : []) if (w?.id) addLink(o.key, `vro-workflow|${w.id}`, "imports");
+    }
+  }
 
   // collector 2026.6.0-2026.8.0 called the CCI's Limit objects "network-limit"; they are the portal's IP Quotas
   for (const o of manifest.objects) if (o.type === ("network-limit" as Kind)) o.type = "ip-quota";
@@ -325,6 +339,7 @@ export const REL_LABEL: Record<string, [string, string]> = {
   "uses-custom-resource": ["Uses custom resource", "Used by template"],
   "uses-template": ["Uses template", "Used by"],
   runs: ["Runs", "Run by"],
+  imports: ["Imports workflow", "In content source"],
   "recovers-with": ["Recovers with", "Recover runnable of"],
   "applies-to": ["Applies to", "Policies that apply"],
   "uses-image-mapping": ["Uses image mapping", "Used by template"],

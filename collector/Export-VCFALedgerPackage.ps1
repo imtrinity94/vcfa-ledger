@@ -106,7 +106,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $ItemSpec = @($ItemList | Where-Object { "$_".Trim() })
 $ToolName    = 'VCFA Ledger Collector'
-$ToolVersion = '2026.11.2'
+$ToolVersion = '2026.11.3'
 $FormatVersion = '1.0'
 
 # =====================================================================================
@@ -1714,9 +1714,14 @@ foreach ($i in @($inventory | Where-Object { $selected.ContainsKey($_.Key) })) {
                 $fp = $mainPath -replace '\.json$', '.form.json'
                 Save-Json $fp $d.form; $files.Add($fp)
                 $meta.hasCustomForm = $true
+                # ON = requesters see the custom form; OFF = it is saved but the default form is shown
+                $meta.formStatus = Get-P $d.form @('status')
             }
             $meta.type = Get-P $d.item.type @('id')
             $meta.typeName = Get-P $d.item.type @('name')
+            # vRO workflow items (com.vmw.vro.workflow) name the workflow they run in externalId
+            $ext = "$(Get-P $d.item @('externalId'))"
+            if ("$($meta.type)" -match 'vro' -and $ext -and $ext -notmatch '/') { Add-Link $i.Key "vro-workflow|$ext" 'runs' }
             $ip = Save-Icon "$(Get-P $d.item @('iconId'))"
             if ($ip) { $meta.icon = $ip; $files.Add($ip) }
             $meta.projects = @(@(Get-P $d.item @('projectIds', 'sourceProjectId')) | ForEach-Object { Get-ProjName $_ } | Where-Object { $_ })
@@ -1727,6 +1732,13 @@ foreach ($i in @($inventory | Where-Object { $selected.ContainsKey($_.Key) })) {
             $meta.typeId = Get-P $d @('typeId')
             $ip = Save-Icon "$(Get-P $d @('iconId'))"
             if ($ip) { $meta.icon = $ip; $files.Add($ip) }
+            # vRO content sources list the workflows they import under config.workflows[].id
+            if ("$($meta.typeId)" -match 'vro') {
+                foreach ($w in @(Get-P (Get-P $d @('config')) @('workflows'))) {
+                    $wid = "$(Get-P $w @('id'))"
+                    if ($wid) { Add-Link $i.Key "vro-workflow|$wid" 'imports' }
+                }
+            }
         }
         'policy' {
             $t = "$(Get-P $d @('typeId'))" -replace '^com\.vmware\.policy\.', ''
