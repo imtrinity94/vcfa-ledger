@@ -81,7 +81,12 @@ export function GetPackage({ onClose, onPick }: { onClose: () => void; onPick?: 
             </div>
             {os === "win" ? (
               <>
-                <p className="gp-note">In PowerShell, in the folder you downloaded it to (unblock it once, as it came from the internet):</p>
+                <p className="gp-note">
+                  In PowerShell, in the folder you downloaded it to. First allow scripts in this window, or Windows may stop with "running scripts is disabled on this system". It
+                  only lasts until you close the window; the computer's own setting does not change:
+                </p>
+                <Cmd text="Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force" />
+                <p className="gp-note">Then unblock the script once, as it came from the internet, and run it:</p>
                 <Cmd text={`Unblock-File .\\${SCRIPT}`} />
                 <Cmd text={`.\\${SCRIPT}`} />
               </>
@@ -141,6 +146,14 @@ export function GetPackage({ onClose, onPick }: { onClose: () => void; onPick?: 
                 </tbody>
               </table>
             </details>
+            {os === "win" && (
+              <>
+                <p className="gp-note">
+                  <strong>Optional, when the script has finished:</strong> put this window back on the computer's own execution policy. Closing the window does the same:
+                </p>
+                <Cmd text="Set-ExecutionPolicy -Scope Process -ExecutionPolicy Undefined -Force" />
+              </>
+            )}
           </li>
 
           <li>

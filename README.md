@@ -11,7 +11,7 @@ The project has two parts:
 | Part | Status | What it does |
 |---|---|---|
 | `collector/Export-VCFALedgerPackage.ps1` | 2026.11.3 | PowerShell 5.1 script. Logs into one VM Apps or All Apps org and writes a `.vcfapkg` package (read-only, GET calls only; `-IncludeUtilization` adds three read-only metrics requests on All Apps). |
-| `viewer/` | 2026.23.1 | Web app that opens a `.vcfapkg` in the browser and organizes the data the way VCF Automation does (same tabs, menus and columns, so things are where you expect them), in the Ledger's own design. Read-only. |
+| `viewer/` | 2026.23.4 | Web app that opens a `.vcfapkg` in the browser and organizes the data the way VCF Automation does (same tabs, menus and columns, so things are where you expect them), in the Ledger's own design. Read-only. |
 
 ## Collector
 
@@ -25,7 +25,19 @@ The project has two parts:
 ### Run it
 
 ```powershell
+# Allow scripts in this PowerShell window only (the computer's own setting does not change)
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+# Unblock the script once, as it came from the internet
+Unblock-File .\Export-VCFALedgerPackage.ps1
 .\Export-VCFALedgerPackage.ps1
+```
+
+Without the first line, Windows may stop with "running scripts is disabled on this system". If your organization sets the execution policy through Group Policy, that setting wins and the first line has no effect; ask your administrator.
+
+Optional, when the script has finished: put the window back on the computer's own execution policy. Closing the window does the same.
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Undefined -Force
 ```
 
 It asks for the FQDN, organization, TLS check and credentials (in the console), then checks that the appliance answers on port 443 (through the system proxy if one is set) before it logs in, so an unreachable host fails in seconds with a message instead of hanging. Useful switches:
