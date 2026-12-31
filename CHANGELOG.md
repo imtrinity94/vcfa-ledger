@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026.11.3 - 2026-12-16
+
+- vRO workflows are now linked from catalog items and content sources. A workflow catalog item (`com.vmw.vro.workflow`) names its workflow in `externalId` (`runs`); a vRO content source lists its workflows under `config.workflows[].id` (`imports`). Before, a workflow was only picked up through a subscription or a resource action, so a workflow-only catalog item showed no workflow. The linked workflows are looked up and exported like the others
+- Catalog items record the custom form's status in `meta.formStatus` (`ON` / `OFF`)
+
 ## 2026.11.2 - 2026-12-14
 
 - Fix: on Windows PowerShell 5.1 the collector seemed to hang right after the TLS question. The next step was `Get-Credential`, which on 5.1 opens a Windows dialog that often lands behind the console (RDP, jump hosts, Windows Terminal), with nothing printed in the console. Username and password are now asked in the console; `-CredentialDialog` brings the dialog back

@@ -201,7 +201,7 @@ export function Catalog({ ledger, onNav }: { ledger: Ledger; onNav: (key: string
                 {o.meta.hasCustomForm === true && (
                   <>
                     <dt>Form</dt>
-                    <dd>Custom form</dd>
+                    <dd>{/^off$/i.test(String(o.meta.formStatus ?? "")) ? "Custom form (disabled)" : "Custom form"}</dd>
                   </>
                 )}
               </dl>

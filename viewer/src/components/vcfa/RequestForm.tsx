@@ -351,6 +351,7 @@ export function RequestForm({
   schema,
   form,
   isTemplate,
+  formDisabled,
 }: {
   itemName: string;
   icon: ReactNode;
@@ -358,6 +359,8 @@ export function RequestForm({
   schema?: J;
   form?: J | null;
   isTemplate: boolean;
+  /** a custom form is saved but switched off, so requesters see the schema form */
+  formDisabled?: boolean;
 }) {
   const custom = useMemo(() => (form ? pagesFromForm(form) : null), [form]);
   const pages = useMemo(() => custom ?? pagesFromSchema(schema), [custom, schema]);
@@ -395,7 +398,7 @@ export function RequestForm({
     <div className="rq">
       <div className="rq-banner">
         <span>Live preview · nothing is submitted</span>
-        <span className="rq-src">{custom ? "From the custom form" : "From the request schema (no custom form)"}</span>
+        <span className="rq-src">{custom ? "From the custom form" : formDisabled ? "From the request schema (custom form is disabled)" : "From the request schema (no custom form)"}</span>
         <button className="vx-link" onClick={() => setVals(initial)}>
           Reset values
         </button>

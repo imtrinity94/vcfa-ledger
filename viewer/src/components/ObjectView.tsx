@@ -164,6 +164,8 @@ function CatalogView({ o, l }: { o: LedgerObject; l: Ledger }) {
   const props = Object.entries(schema?.properties ?? {});
   const projects = (o.meta.projects as string[] | undefined)?.length ? (o.meta.projects as string[]) : o.project ? [o.project] : [];
   const formObj = formDef && typeof formDef === "object" ? (formDef as J) : null;
+  // status OFF: the custom form is saved but switched off, so requesters get the default form
+  const formOff = !!form && /^off$/i.test(s(form.status));
   return (
     <>
       <RequestForm
@@ -172,7 +174,8 @@ function CatalogView({ o, l }: { o: LedgerObject; l: Ledger }) {
         icon={<ItemIcon o={o} l={l} size={34} />}
         projects={projects}
         schema={schema as J | undefined}
-        form={formObj}
+        form={formOff ? null : formObj}
+        formDisabled={formOff}
         isTemplate={/blueprint/i.test(s(o.meta.type))}
       />
       <Card title="Catalog item">
@@ -186,7 +189,17 @@ function CatalogView({ o, l }: { o: LedgerObject; l: Ledger }) {
           <dt>Request limit</dt>
           <dd>{s(item?.bulkRequestLimit) || "—"}</dd>
           <dt>Custom form</dt>
-          <dd>{form ? <span className="chip ok">yes{form.status ? ` · ${s(form.status)}` : ""}</span> : <span className="chip">none</span>}</dd>
+          <dd>
+            {!form ? (
+              <span className="chip">none</span>
+            ) : formOff ? (
+              <span className="chip" title="A custom form is saved, but 'Enable custom form' is off in VCF Automation: requesters see the default form">
+                saved, disabled
+              </span>
+            ) : (
+              <span className="chip ok">yes{form.status ? ` · ${s(form.status)}` : ""}</span>
+            )}
+          </dd>
           <dt>Source object</dt>
           <dd className="mono small">{s(item?.externalId) || "—"}</dd>
         </dl>
